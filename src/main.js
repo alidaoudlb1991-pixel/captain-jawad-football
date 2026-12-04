@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { COLORS } from './colors.js';
+import { computeShot, previewArrow } from './aim.js';
 
 // ---------- basic setup ----------
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -286,21 +287,45 @@ const flags = [];
   scene.add(pole, fl); flags.push(fl);
 });
 
-// ---------- ball ----------
-function ballTexture() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
-  const g = c.getContext('2d');
-  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 512, 256);
-  g.fillStyle = COLORS.ballPatch;
-  const pts = [[64, 64], [192, 192], [320, 64], [448, 192], [256, 128], [0, 192], [512, 64], [128, 20], [384, 230]];
-  pts.forEach(([x, y]) => { g.beginPath(); for (let k = 0; k < 5; k++) { const a = (k * 2 * Math.PI) / 5 - Math.PI / 2; g.lineTo(x + Math.cos(a) * 34, y + Math.sin(a) * 34); } g.closePath(); g.fill(); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+// ---------- ball (classic football: 12 black pentagons, 20 white hexagons) ----------
+function classicBallGeometry(r) {
+  const geo = new THREE.SphereGeometry(r, 144, 96);
+  const phi = (1 + Math.sqrt(5)) / 2;
+  const verts = [[0, 1, phi], [0, -1, phi], [0, 1, -phi], [0, -1, -phi], [1, phi, 0], [-1, phi, 0], [1, -phi, 0], [-1, -phi, 0], [phi, 0, 1], [-phi, 0, 1], [phi, 0, -1], [-phi, 0, -1]].map((v) => new THREE.Vector3(...v).normalize());
+  const faces = [[0, 1, 8], [0, 8, 4], [0, 4, 5], [0, 5, 9], [0, 9, 1], [1, 6, 8], [8, 6, 10], [8, 10, 4], [4, 10, 2], [4, 2, 5], [5, 2, 11], [5, 11, 9], [9, 11, 7], [9, 7, 1], [1, 7, 6], [3, 6, 7], [3, 7, 11], [3, 11, 2], [3, 2, 10], [3, 10, 6]];
+  const centers = verts.map((v) => ({ v, black: true }));
+  faces.forEach((f) => centers.push({ v: verts[f[0]].clone().add(verts[f[1]]).add(verts[f[2]]).normalize(), black: false }));
+  const pos = geo.attributes.position;
+  const cols = new Float32Array(pos.count * 3);
+  const n = new THREE.Vector3();
+  const dark = new THREE.Color(0x232c4a), white = new THREE.Color(0xffffff), seam = new THREE.Color(0x8d97b3);
+  for (let i = 0; i < pos.count; i++) {
+    n.fromBufferAttribute(pos, i).normalize();
+    let d1 = -2, d2 = -2, black = false;
+    for (const c of centers) {
+      const d = n.dot(c.v) + (c.black ? 0.045 : 0);
+      if (d > d1) { d2 = d1; d1 = d; black = c.black; } else if (d > d2) { d2 = d; }
+    }
+    const edge = d1 - d2;                                 // small near a border
+    const col = black ? dark.clone() : white.clone();
+    if (!black && edge < 0.016) col.lerp(seam, 1 - edge / 0.016);
+    cols.set([col.r, col.g, col.b], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+  return geo;
 }
-const ballMesh = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 32, 24), toon(0xffffff, { map: ballTexture() }));
+const ballGeo = classicBallGeometry(BALL_R);
+const ballMesh = new THREE.Mesh(ballGeo, toon(0xffffff, { vertexColors: true }));
 ballMesh.castShadow = true;
 withOutline(ballMesh, 0.035);
 const ballHolder = new THREE.Group();
 ballHolder.add(ballMesh);
+// a small soft shine on the ball (does not spin with the ball, like a light reflection)
+const shine = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false, fog: false }));
+shine.scale.set(1.3, 0.8, 1);
+shine.position.set(-0.17, 0.24, 0.4);
+shine.rotation.z = 0.5;
+ballHolder.add(shine);
 scene.add(ballHolder);
 const trail = [];
 for (let i = 0; i < 16; i++) {
@@ -338,11 +363,11 @@ staticBox(GOAL_W / 2, GOAL_H / 2 + 1, 0.2, 0, GOAL_H / 2, GOAL_Z - GOAL_D, matNe
 staticBox(0.2, GOAL_H / 2 + 1, GOAL_D / 2, -GOAL_W / 2, GOAL_H / 2, GOAL_Z - GOAL_D / 2, matNet);  // left net
 staticBox(0.2, GOAL_H / 2 + 1, GOAL_D / 2, GOAL_W / 2, GOAL_H / 2, GOAL_Z - GOAL_D / 2, matNet);   // right net
 staticBox(GOAL_W / 2, 0.2, GOAL_D / 2, 0, GOAL_H + 0.1, GOAL_Z - GOAL_D / 2, matNet);              // roof net
-const ball = new CANNON.Body({ mass: 0.45, material: matBall, shape: new CANNON.Sphere(BALL_R), linearDamping: 0.06, angularDamping: 0.3 });
+const ball = new CANNON.Body({ mass: 0.45, material: matBall, shape: new CANNON.Sphere(BALL_R), linearDamping: 0.06, angularDamping: 0.05 });
 world.addBody(ball);
 
 // ---------- game state ----------
-const state = { phase: 'ready', t: 0, goals: 0, shots: 0, scored: false, shotTime: 0, excite: 0, netWobble: 0, squash: 0 };
+const state = { ballScreen: { x: 0, y: 0 }, phase: 'ready', t: 0, goals: 0, shots: 0, scored: false, shotTime: 0, excite: 0, netWobble: 0, squash: 0 };
 const $ = (id) => document.getElementById(id);
 const goalEl = $('goal'), hintEl = $('hint');
 function resetBall() {
@@ -383,77 +408,86 @@ function confetti() {
 
 // ---------- shooting input ----------
 const trailCanvas = document.createElement('canvas');
-Object.assign(trailCanvas.style, { position: 'fixed', inset: 0, width: '100vw', height: '100vh', pointerEvents: 'none' });
+Object.assign(trailCanvas.style, { position: 'fixed', inset: 0, width: '100vw', height: '100vh', pointerEvents: 'none', zIndex: 5 });
 document.body.appendChild(trailCanvas);
 const tctx = trailCanvas.getContext('2d');
 function sizeTrail() { trailCanvas.width = window.innerWidth * DPR; trailCanvas.height = window.innerHeight * DPR; }
 sizeTrail();
-let pts = null;
+let pts = null, activeId = null;
+function clearTrail() { tctx.clearRect(0, 0, trailCanvas.width, trailCanvas.height); }
+function strokePath(draw, w, col) {
+  tctx.lineWidth = w * DPR; tctx.strokeStyle = col; tctx.lineCap = 'round'; tctx.lineJoin = 'round';
+  tctx.beginPath(); draw(); tctx.stroke();
+}
 function drawSwipe() {
-  tctx.clearRect(0, 0, trailCanvas.width, trailCanvas.height);
+  clearTrail();
   if (!pts || pts.length < 2) return;
-  tctx.lineCap = 'round'; tctx.lineJoin = 'round';
-  for (const [w, col] of [[16, '#1d2740'], [10, '#ffd23f']]) {
-    tctx.lineWidth = w * DPR; tctx.strokeStyle = col;
-    tctx.beginPath();
-    pts.forEach((p, i) => (i ? tctx.lineTo(p.x * DPR, p.y * DPR) : tctx.moveTo(p.x * DPR, p.y * DPR)));
-    tctx.stroke();
+  const S = Math.min(window.innerWidth, window.innerHeight);
+  const wid = Math.max(10, S * 0.03);
+  const P = (q) => [q.x * DPR, q.y * DPR];
+  // the finger trail: thick yellow line with a dark edge, so it is easy to see on a phone
+  const line = () => pts.forEach((q, i) => (i ? tctx.lineTo(...P(q)) : tctx.moveTo(...P(q))));
+  strokePath(line, wid + 6, '#1d2740');
+  strokePath(line, wid, '#ffd23f');
+  // the aim arrow: where the ball will go (it bends if the swipe bends)
+  const ar = previewArrow(pts, window.innerWidth, window.innerHeight);
+  if (ar) {
+    const bx = state.ballScreen.x, by = state.ballScreen.y;
+    const L = Math.hypot(ar.mid.x - ar.a.x, ar.mid.y - ar.a.y);
+    const m = { x: bx + (ar.mid.x - ar.a.x), y: by + (ar.mid.y - ar.a.y) };
+    const e = { x: bx + (ar.end.x - ar.a.x), y: by + (ar.end.y - ar.a.y) };
+    const curve = () => { tctx.moveTo(bx * DPR, by * DPR); tctx.quadraticCurveTo(...P(m), ...P(e)); };
+    tctx.setLineDash([wid * 1.4 * DPR, wid * 1.1 * DPR]);
+    strokePath(curve, wid * 0.8 + 6, '#1d2740');
+    strokePath(curve, wid * 0.8, ar.power > 0.75 ? '#ff8a3d' : '#ffffff');
+    tctx.setLineDash([]);
+    const hx = e.x, hy = e.y, a2 = ar.th2, hs = wid * 1.8;
+    const tip = [hx + Math.sin(a2) * hs, hy - Math.cos(a2) * hs];
+    const l1 = [hx + Math.sin(a2 + 2.5) * hs, hy - Math.cos(a2 + 2.5) * hs], r1 = [hx + Math.sin(a2 - 2.5) * hs, hy - Math.cos(a2 - 2.5) * hs];
+    tctx.fillStyle = ar.power > 0.75 ? '#ff8a3d' : '#ffffff'; tctx.strokeStyle = '#1d2740'; tctx.lineWidth = 5 * DPR; tctx.lineJoin = 'round';
+    tctx.beginPath(); tctx.moveTo(tip[0] * DPR, tip[1] * DPR); tctx.lineTo(l1[0] * DPR, l1[1] * DPR); tctx.lineTo(r1[0] * DPR, r1[1] * DPR); tctx.closePath(); tctx.stroke(); tctx.fill();
   }
 }
-const cv = renderer.domElement;
+const isBtn = (e) => e.target && e.target.closest && e.target.closest('.btn');
 window.addEventListener('pointerdown', (e) => {
-  if (e.target.closest && e.target.closest('.btn')) return;
-  if (state.phase !== 'ready') return;
+  if (isBtn(e) || state.phase !== 'ready' || pts) return;
+  activeId = e.pointerId;
   pts = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
   hintEl.style.opacity = 0;
+  try { e.target.setPointerCapture(e.pointerId); } catch (_) { /* fine */ }
 });
 window.addEventListener('pointermove', (e) => {
-  if (!pts) return;
+  if (!pts || e.pointerId !== activeId) return;
+  const last = pts[pts.length - 1];
+  if (Math.hypot(e.clientX - last.x, e.clientY - last.y) < 2) return;
   pts.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+  state.dbg = pts;
   drawSwipe();
 });
-window.addEventListener('pointerup', () => {
-  if (!pts) return;
-  const p = pts; pts = null; drawSwipe();
-  tctx.clearRect(0, 0, trailCanvas.width, trailCanvas.height);
-  if (p.length < 3) { hintEl.style.opacity = 1; return; }
+function endSwipe(e, cancelled) {
+  if (!pts || e.pointerId !== activeId) return;
+  if (e.type === 'pointerup' && (e.clientX !== pts[pts.length - 1].x || e.clientY !== pts[pts.length - 1].y)) pts.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+  const p = pts; pts = null; activeId = null; clearTrail();
   kick(p);
-});
-window.addEventListener('pointercancel', () => { pts = null; drawSwipe(); });
+}
+window.addEventListener('pointerup', (e) => endSwipe(e));
+window.addEventListener('pointercancel', (e) => endSwipe(e, true));   // a phone may cancel a swipe: we still use it
+window.addEventListener('contextmenu', (e) => e.preventDefault());
 
 function kick(p) {
-  const H = window.innerHeight;
-  const a = p[0], b = p[p.length - 1];
-  const dx = (b.x - a.x) / H, dy = (a.y - b.y) / H;  // dy > 0 means swipe up
-  const len = Math.hypot(dx, dy);
-  const dur = Math.max(0.05, (b.t - a.t) / 1000);
-  if (len < 0.08 || dy < 0.03) { hintEl.style.opacity = 1; showMessage('اسحب للأعلى!', true); return; }
-  const speed = len / dur;                       // screen heights per second
-  const power = THREE.MathUtils.clamp(0.45 * (len / 0.45) + 0.55 * (speed / 2.6), 0.3, 1);
-  const yaw = THREE.MathUtils.clamp(Math.atan2(dx, dy) * 0.42, -0.5, 0.5);      // aim left / right
-  const loft = 0.03 + 0.085 * THREE.MathUtils.clamp(len / 0.5, 0, 1);             // lift
-  // curve: how far the swipe bulged away from a straight line
-  const cx = dx, cy = dy, cl = Math.hypot(cx, cy) || 1;
-  const rx = cy / cl, ry = -cx / cl;
-  let dev = 0;
-  for (const q of p) {
-    const qx = (q.x - a.x) / H, qy = (a.y - q.y) / H;
-    const d = qx * rx + qy * ry;
-    if (Math.abs(d) > Math.abs(dev)) dev = d;
-  }
-  const curve = THREE.MathUtils.clamp(dev * 7, -1, 1);
-  const spd = 17 + power * 15;
-  const dir = new THREE.Vector3(Math.sin(yaw), 0, -Math.cos(yaw)).normalize();
-  ball.velocity.set(dir.x * spd * Math.cos(loft), spd * Math.sin(loft) * 1.15 + 1.5, dir.z * spd * Math.cos(loft));
-  ball.angularVelocity.set(-spd * 0.6, -curve * 28, 0);
-  state.curveSpin = -curve * 28;
-  state.phase = 'flying'; state.shotTime = 0; state.shots++; state.squash = 1;
+  const sh = computeShot(p, window.innerWidth, window.innerHeight);
+  if (!sh.ok) { hintEl.style.opacity = 1; showMessage('اسحب للأعلى!', true); return; }
+  const dir = new THREE.Vector3(Math.sin(sh.yaw), 0, -Math.cos(sh.yaw)).normalize();
+  ball.velocity.set(dir.x * sh.spd * Math.cos(sh.loft), sh.spd * Math.sin(sh.loft) * 1.15 + 1.5, dir.z * sh.spd * Math.cos(sh.loft));
+  ball.angularVelocity.set(-sh.spd * 0.9, sh.spinY, 0);
+  state.phase = 'flying'; state.shotTime = 0; state.shots++; state.squash = 1; state.cross = null; state.last = sh;
   $('shots').textContent = state.shots;
   grassBurst();
 }
 
 // ---------- main loop ----------
 const clock = new THREE.Clock();
+const spinQ = new THREE.Quaternion(), extraSpin = new THREE.Quaternion(), spinAxis = new THREE.Vector3(1, 0, 0);
 const tmpV = new THREE.Vector3();
 function endShot(scored) {
   if (state.phase === 'done') return;
@@ -478,6 +512,7 @@ function step(dt) {
   if (state.phase === 'flying') {
     state.shotTime += dt;
     const bp = ball.position;
+    if (!state.cross && bp.z < GOAL_Z) state.cross = { x: +bp.x.toFixed(2), y: +bp.y.toFixed(2) };
     if (!state.scored && bp.z < GOAL_Z - 0.2 && Math.abs(bp.x) < GOAL_W / 2 - 0.1 && bp.y < GOAL_H - 0.1) {
       state.scored = true; endShot(true);
     }
@@ -493,6 +528,8 @@ function frame() {
   // sync ball
   ballHolder.position.copy(ball.position);
   ballMesh.quaternion.set(ball.quaternion.x, ball.quaternion.y, ball.quaternion.z, ball.quaternion.w);
+  if (state.phase === 'flying') { spinQ.setFromAxisAngle(spinAxis, -dt * 9); extraSpin.premultiply(spinQ); }
+  ballMesh.quaternion.premultiply(extraSpin);
   // squash and stretch on the kick
   state.squash = Math.max(0, state.squash - dt * 5);
   const sq = Math.sin(state.squash * Math.PI) * 0.35;
@@ -500,6 +537,7 @@ function frame() {
   blob.position.set(ball.position.x, 0.03, ball.position.z);
   const hh = Math.max(0.2, 1 - ball.position.y / 8);
   blob.scale.setScalar(hh); blob.material.opacity = 0.18 + 0.2 * hh;
+  { const v = ball.position; const q = new THREE.Vector3(v.x, v.y, v.z).project(camera); state.ballScreen.x = (q.x * 0.5 + 0.5) * window.innerWidth; state.ballScreen.y = (-q.y * 0.5 + 0.5) * window.innerHeight; }
   // ball trail
   if (state.phase === 'flying') {
     trail.forEach((m, i) => { m.visible = true; });
@@ -562,20 +600,3 @@ camera.position.copy(CAM_POS);
 camera.lookAt(0, 1.3, GOAL_Z + 6);
 frame();
 window.__game = { state, camera, kick };
-// test hook: ?autokick=curve|straight|left|weak shoots by itself (used for automatic checks)
-{
-  const m = new URLSearchParams(location.search).get('autokick');
-  if (m) {
-    const H = window.innerHeight, t0 = performance.now();
-    const paths = {
-      straight: [[0, 0], [0, -0.15], [0, -0.3], [0, -0.45]],
-      curve: [[0, 0], [0.07, -0.12], [0.08, -0.25], [0.03, -0.4], [-0.02, -0.5]],
-      left: [[0, 0], [-0.08, -0.15], [-0.17, -0.3], [-0.25, -0.45]],
-      weak: [[0, 0], [0, -0.03], [0, -0.06], [0, -0.1]],
-    };
-    setTimeout(() => {
-      const base = { x: window.innerWidth / 2, y: H * 0.8 };
-      kick((paths[m] || paths.straight).map(([x, y], i) => ({ x: base.x + x * H, y: base.y + y * H, t: t0 + i * 40 })));
-    }, 800);
-  }
-}
