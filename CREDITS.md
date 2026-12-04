@@ -4,7 +4,13 @@
 
 | الملف | الاستخدام | المصدر (رابط) | المؤلف | الرخصة |
 |-------|-----------|----------------|--------|--------|
-| (لا توجد ملفات بعد) | | | | |
+| three (مكتبة) | العرض ثلاثي الأبعاد | https://github.com/mrdoob/three.js | mrdoob وفريقه | MIT |
+| cannon-es (مكتبة) | الفيزياء | https://github.com/pmndrs/cannon-es | pmndrs | MIT |
+| Vite (أداة بناء) | تشغيل المشروع ونشره | https://github.com/vitejs/vite | فريق Vite | MIT |
+| خط Cairo | نصوص الواجهة | https://fonts.google.com/specimen/Cairo | Mohamed Gaber وآخرون | SIL OFL 1.1 |
+| خط Lalezar | عناوين الواجهة | https://fonts.google.com/specimen/Lalezar | Borna Izadpanah | SIL OFL 1.1 |
+
+ملاحظة: كل الأشكال في الخطوة 1 (الملعب، المرمى، الكرة، الجمهور، الأشجار) مبنية بالكود ولا تستخدم موديلات أو صوتًا خارجيًا بعد.
 
 ## ملاحظات
 - لا شعارات ولا أسماء أندية أو لاعبين حقيقيين. كل الفرق والأسماء خيالية.
