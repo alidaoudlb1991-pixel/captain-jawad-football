@@ -218,3 +218,11 @@ Toon Shading بتدرج 3 إلى 4 درجات (Gradient Map) مع حدود سو�
 إذا كان شكل أي شيء بسيطًا أو باهتًا، حسّنه بنفسك واقترح عليّ تحسينات.
 أكّد لي أنك أضفت هذا القسم إلى PLAN.md، ثم أكمل من حيث توقفنا.
 
+
+## Step 1 fix round 2 (aim, height, popup, reset)
+- Aim rule changed: the ball now ends up where the finger ENDED, seen from the ball. A bent swipe makes the ball start on the bend side and curve back to that same spot. The old white aim arrow is removed (Ali asked); only the yellow finger trail stays.
+- The start direction is solved with a small copy of the game physics, so the result matches what the ball really does. A shot aimed at the post or just beside it is pulled inside the goal. Wide shots still miss.
+- Height now depends on swipe length as well as speed. Long slow swipes loft the ball. Highest peak is about 2.8 m, under the 3.4 m bar.
+- The physics now runs in fixed 1/60 s steps, so the curve is the same on a slow or fast phone.
+- The goal popup moved up into the sky so it does not cover the goal.
+- Reset button reacts at touch-down (a thumb that slides a little cancels a normal click on Android). A pending auto reset is cancelled when the button is used.
