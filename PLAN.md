@@ -226,3 +226,13 @@ Toon Shading بتدرج 3 إلى 4 درجات (Gradient Map) مع حدود سو�
 - The physics now runs in fixed 1/60 s steps, so the curve is the same on a slow or fast phone.
 - The goal popup moved up into the sky so it does not cover the goal.
 - Reset button reacts at touch-down (a thumb that slides a little cancels a normal click on Android). A pending auto reset is cancelled when the button is used.
+
+## Step 2: goalkeeper and obstacles (done, waiting for Ali's check)
+- Funny cartoon keeper (big head, cap, big eyes, big gloves). Difficulty: off / slow / normal / fast. Slow waits longer, dives slower and guesses worse. Default is slow.
+- Defensive wall of 0 to 5 players (default 3). It stands on the left side like a real free kick, so the keeper stays visible.
+- 4 cones as obstacles. They can be turned off.
+- Corner targets: the 2 top rings plus 2 low rings. A goal through a ring says "هدف الزاوية!" and gives a star (new "نجوم" counter).
+- The keeper has a real body in the physics: a save stops the shot with "الحارس صدّها!". A ball that bounces back from the wall or a cone is just a miss.
+- Settings panel (button "الإعدادات", bottom right): keeper level, wall count, cones, and a "المرحلة التجريبية" button that sets everything to the demo level (slow keeper, 3 wall players, cones on). Settings are remembered on the phone.
+- Step 1 controls (aim, trail, reset) are unchanged.
+- Code: src/step2.js is new. main.js only has small hooks for it.
