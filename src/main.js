@@ -7,6 +7,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { COLORS } from './colors.js';
 import { computeShot } from './aim.js';
+import { initStep2 } from './step2.js';
 
 // ---------- basic setup ----------
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -371,8 +372,10 @@ const state = { ballScreen: { x: 0, y: 0 }, phase: 'ready', t: 0, goals: 0, shot
 const $ = (id) => document.getElementById(id);
 const goalEl = $('goal'), hintEl = $('hint');
 let resetTimer = null;
+let s2 = null;
 function resetBall() {
   clearTimeout(resetTimer);
+  if (s2) s2.onReset();
   ball.position.set(BALL_START.x, BALL_START.y, BALL_START.z);
   ball.velocity.setZero(); ball.angularVelocity.setZero();
   ball.quaternion.set(0, 0, 0, 1);
@@ -381,6 +384,7 @@ function resetBall() {
   trail.forEach((m) => (m.visible = false));
 }
 resetBall();
+s2 = initStep2({ scene, world, ball, state, toon, withOutline, matBall, goal, GOAL_W, GOAL_H, endShot, showMessage });
 const doReset = () => { goalEl.className = ''; resetBall(); };
 const resetBtn = $('reset');
 resetBtn.addEventListener('click', doReset);
@@ -439,7 +443,7 @@ function drawSwipe() {
   strokePath(line, wid + 6, '#1d2740');
   strokePath(line, wid, '#ffd23f');
 }
-const isBtn = (e) => e.target && e.target.closest && e.target.closest('.btn');
+const isBtn = (e) => e.target && e.target.closest && e.target.closest('.btn, .ui');
 window.addEventListener('pointerdown', (e) => {
   if (isBtn(e) || state.phase !== 'ready' || pts) return;
   activeId = e.pointerId;
@@ -471,6 +475,7 @@ function kick(p) {
   const dir = new THREE.Vector3(Math.sin(sh.yaw), 0, -Math.cos(sh.yaw)).normalize();
   ball.velocity.set(dir.x * sh.spd * Math.cos(sh.loft), sh.spd * Math.sin(sh.loft) * 1.15 + 1.5, dir.z * sh.spd * Math.cos(sh.loft));
   ball.angularVelocity.set(-sh.spd * 0.9, sh.spinY, 0);
+  s2.onKick(sh);
   state.phase = 'flying'; state.shotTime = 0; state.shots++; state.squash = 1; state.cross = null; state.last = sh;
   $('shots').textContent = state.shots;
   grassBurst();
@@ -485,13 +490,15 @@ function endShot(scored) {
   state.phase = 'done';
   if (scored) {
     state.goals++; $('goals').textContent = state.goals;
-    showMessage('جوووول!', false); confetti(); state.excite = 1; state.netWobble = 1;
+    const star = s2.bonus(state.cross); if (star) s2.addStar();
+    showMessage(star ? 'هدف الزاوية!' : 'جوووول!', false); confetti(); state.excite = 1; state.netWobble = 1;
   } else {
-    showMessage('حاول مرة ثانية يا بطل!', true);
+    if (!state.saved) showMessage('حاول مرة ثانية يا بطل!', true);
   }
   resetTimer = setTimeout(() => { goalEl.className = ''; resetBall(); }, scored ? 2600 : 1800);
 }
 function physicsStep(dt) {
+  s2.fixed(dt);
   if (state.phase === 'flying' || state.phase === 'done') {
     // Magnus effect: a sideways push from the spin, which makes the curve
     const w = ball.angularVelocity, v = ball.velocity;
@@ -510,7 +517,7 @@ function step(dt) {
     state.shotTime += dt;
     const bp = ball.position;
     if (!state.cross && bp.z < GOAL_Z) state.cross = { x: +bp.x.toFixed(2), y: +bp.y.toFixed(2) };
-    if (!state.scored && bp.z < GOAL_Z - 0.2 && Math.abs(bp.x) < GOAL_W / 2 - 0.1 && bp.y < GOAL_H - 0.1) {
+    if (!state.scored && !state.saved && bp.z < GOAL_Z - 0.2 && Math.abs(bp.x) < GOAL_W / 2 - 0.1 && bp.y < GOAL_H - 0.1) {
       state.scored = true; endShot(true);
     }
     const slow = ball.velocity.length() < 0.6 && bp.y < BALL_R + 0.15;
@@ -522,6 +529,7 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   state.t += dt;
   step(dt);
+  s2.update(dt);
   // sync ball
   ballHolder.position.copy(ball.position);
   ballMesh.quaternion.set(ball.quaternion.x, ball.quaternion.y, ball.quaternion.z, ball.quaternion.w);
