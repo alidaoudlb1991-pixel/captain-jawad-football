@@ -21,6 +21,7 @@ export const COLORS = {
   green: 0x5bd16b,
   pink: 0xff9ecb,
   trunk: 0x8a5a3c,
+  skin: 0xf2bf94,
   leaf: 0x39b54a,
   leaf2: 0x7bd957,
   stand: 0x9aa7c7,
