@@ -16,3 +16,7 @@
 - لا شعارات ولا أسماء أندية أو لاعبين حقيقيين. كل الفرق والأسماء خيالية.
 - لا تُرفع أي صورة حقيقية للطفل. الريبو وGitHub Pages عامّان.
 - الخطوط المقترحة (مجانية): Cairo، Tajawal، Baloo Bhaijaan 2، Lalezar (رخصة SIL OFL).
+
+## Step 2 (goalkeeper, wall, cones, targets)
+- No new external assets. The funny keeper, the wall players, the cones and the target rings are all built in code from simple shapes (Three.js geometry), with the colors from colors.js.
+- Physics: cannon-es (MIT), already listed above.
