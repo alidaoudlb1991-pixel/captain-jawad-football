@@ -29,8 +29,9 @@
     .btn { left:50%; transform:translateX(-50%); }
     .btn:active { transform:translateX(-50%) translateY(4px) scale(.96); }
   }
-  #goal { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-family:'Lalezar','Cairo',sans-serif; font-size:clamp(60px,16vw,150px); color:var(--yellow); -webkit-text-stroke:4px var(--ink); paint-order:stroke fill; text-shadow:0 8px 0 var(--ink); opacity:0; transform:scale(.3) rotate(-6deg); pointer-events:none; }
+  #goal { position:absolute; inset:0; display:flex; align-items:flex-start; padding-top:clamp(90px,17vh,170px); justify-content:center; font-family:'Lalezar','Cairo',sans-serif; font-size:clamp(60px,16vw,150px); color:var(--yellow); -webkit-text-stroke:4px var(--ink); paint-order:stroke fill; text-shadow:0 8px 0 var(--ink); opacity:0; transform:scale(.3) rotate(-6deg); pointer-events:none; }
   #goal.show { animation:pop 1.6s cubic-bezier(.2,1.6,.4,1) forwards; }
+  @media (max-height:500px) { #goal { padding-top:56px; font-size:clamp(50px,24vh,110px); } }
   #goal.miss { color:#fff; font-size:clamp(34px,8vw,80px); }
   @keyframes pop { 0%{opacity:0;transform:scale(.3) rotate(-6deg)} 20%{opacity:1;transform:scale(1.15) rotate(3deg)} 35%{transform:scale(1) rotate(-2deg)} 80%{opacity:1} 100%{opacity:0;transform:scale(1.05) rotate(0)} }
 </style>
