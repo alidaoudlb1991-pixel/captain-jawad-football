@@ -29,6 +29,14 @@
     .btn { left:50%; transform:translateX(-50%); }
     .btn:active { transform:translateX(-50%) translateY(4px) scale(.96); }
   }
+  #cfg { pointer-events:auto; position:absolute; bottom:max(14px,env(safe-area-inset-bottom)); right:max(14px,env(safe-area-inset-right)); border:3px solid var(--ink); background:#fff; color:var(--ink); font:800 clamp(14px,2.6vw,20px) 'Cairo',sans-serif; padding:6px 14px; border-radius:20px; box-shadow:0 5px 0 var(--ink); touch-action:manipulation; }
+  #panel { display:none; pointer-events:auto; position:absolute; right:max(14px,env(safe-area-inset-right)); bottom:calc(max(14px,env(safe-area-inset-bottom)) + 62px); width:min(320px,calc(100vw - 28px)); background:rgba(255,255,255,.96); border:3px solid var(--ink); border-radius:18px; box-shadow:0 6px 0 var(--ink); padding:10px 12px; color:var(--ink); font-weight:800; direction:rtl; }
+  #panel.open { display:block; }
+  #panel .row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:6px 0; font-size:clamp(14px,3.4vw,18px); }
+  #panel button { font:800 clamp(13px,3.2vw,17px) 'Cairo',sans-serif; color:var(--ink); background:#fff; border:2px solid var(--ink); border-radius:12px; padding:4px 10px; touch-action:manipulation; }
+  #panel button.on { background:var(--yellow); }
+  #panel .seg { display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end; }
+  #panel #wallN { min-width:22px; text-align:center; }
   #goal { position:absolute; inset:0; display:flex; align-items:flex-start; padding-top:clamp(90px,17vh,170px); justify-content:center; font-family:'Lalezar','Cairo',sans-serif; font-size:clamp(60px,16vw,150px); color:var(--yellow); -webkit-text-stroke:4px var(--ink); paint-order:stroke fill; text-shadow:0 8px 0 var(--ink); opacity:0; transform:scale(.3) rotate(-6deg); pointer-events:none; }
   #goal.show { animation:pop 1.6s cubic-bezier(.2,1.6,.4,1) forwards; }
   @media (max-height:500px) { #goal { padding-top:56px; font-size:clamp(50px,24vh,110px); } }
@@ -40,11 +48,19 @@
 <div id="hud">
   <div id="top">
     <div class="title">مغامرة كابتن جواد</div>
-    <div class="score"><div class="chip">أهداف <b id="goals">0</b></div><div class="chip">محاولات <b id="shots">0</b></div></div>
+    <div class="score"><div class="chip">أهداف <b id="goals">0</b></div><div class="chip">محاولات <b id="shots">0</b></div><div class="chip">نجوم <b id="stars">0</b></div></div>
   </div>
   <div class="hint" id="hint">اسحب للأعلى لتسدد، واسحب بشكل قوس لتلفّ الكرة</div>
   <div id="goal">جوووول!</div>
   <button class="btn" id="reset">إعادة</button>
+  <div id="panel" class="ui">
+    <div class="row"><span>الحارس</span><span class="seg"><button data-keeper="0">إيقاف</button><button data-keeper="1">بطيء</button><button data-keeper="2">عادي</button><button data-keeper="3">سريع</button></span></div>
+    <div class="row"><span>الجدار</span><span class="seg"><button id="wallMinus">−</button><b id="wallN">3</b><button id="wallPlus">+</button></span></div>
+    <div class="row"><span>الأقماع</span><span class="seg"><button id="conesBtn">شغّال</button></span></div>
+    <div class="row"><button id="demoBtn" style="width:100%">المرحلة التجريبية (الكل)</button></div>
+  </div>
+  <button id="cfg" class="ui">⚙ الإعدادات</button>
+
 </div>
 <script type="module" src="/src/main.js"></script>
 </body>
