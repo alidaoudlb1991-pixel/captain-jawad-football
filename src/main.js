@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { COLORS } from './colors.js';
-import { computeShot, previewArrow } from './aim.js';
+import { computeShot } from './aim.js';
 
 // ---------- basic setup ----------
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -370,7 +370,9 @@ world.addBody(ball);
 const state = { ballScreen: { x: 0, y: 0 }, phase: 'ready', t: 0, goals: 0, shots: 0, scored: false, shotTime: 0, excite: 0, netWobble: 0, squash: 0 };
 const $ = (id) => document.getElementById(id);
 const goalEl = $('goal'), hintEl = $('hint');
+let resetTimer = null;
 function resetBall() {
+  clearTimeout(resetTimer);
   ball.position.set(BALL_START.x, BALL_START.y, BALL_START.z);
   ball.velocity.setZero(); ball.angularVelocity.setZero();
   ball.quaternion.set(0, 0, 0, 1);
@@ -379,7 +381,14 @@ function resetBall() {
   trail.forEach((m) => (m.visible = false));
 }
 resetBall();
-$('reset').addEventListener('click', () => { goalEl.className = ''; resetBall(); });
+const doReset = () => { goalEl.className = ''; resetBall(); };
+const resetBtn = $('reset');
+resetBtn.addEventListener('click', doReset);
+// a thumb that slides a little cancels a "click" on Android, so the button also reacts at once on touch-down
+window.addEventListener('pointerdown', (e) => {
+  const r = resetBtn.getBoundingClientRect(), m = 10;
+  if (e.clientX >= r.left - m && e.clientX <= r.right + m && e.clientY >= r.top - m && e.clientY <= r.bottom + m) { e.preventDefault(); doReset(); }
+}, true);
 function showMessage(text, isMiss) {
   goalEl.textContent = text;
   goalEl.className = '';
@@ -429,24 +438,6 @@ function drawSwipe() {
   const line = () => pts.forEach((q, i) => (i ? tctx.lineTo(...P(q)) : tctx.moveTo(...P(q))));
   strokePath(line, wid + 6, '#1d2740');
   strokePath(line, wid, '#ffd23f');
-  // the aim arrow: where the ball will go (it bends if the swipe bends)
-  const ar = previewArrow(pts, window.innerWidth, window.innerHeight);
-  if (ar) {
-    const bx = state.ballScreen.x, by = state.ballScreen.y;
-    const L = Math.hypot(ar.mid.x - ar.a.x, ar.mid.y - ar.a.y);
-    const m = { x: bx + (ar.mid.x - ar.a.x), y: by + (ar.mid.y - ar.a.y) };
-    const e = { x: bx + (ar.end.x - ar.a.x), y: by + (ar.end.y - ar.a.y) };
-    const curve = () => { tctx.moveTo(bx * DPR, by * DPR); tctx.quadraticCurveTo(...P(m), ...P(e)); };
-    tctx.setLineDash([wid * 1.4 * DPR, wid * 1.1 * DPR]);
-    strokePath(curve, wid * 0.8 + 6, '#1d2740');
-    strokePath(curve, wid * 0.8, ar.power > 0.75 ? '#ff8a3d' : '#ffffff');
-    tctx.setLineDash([]);
-    const hx = e.x, hy = e.y, a2 = ar.th2, hs = wid * 1.8;
-    const tip = [hx + Math.sin(a2) * hs, hy - Math.cos(a2) * hs];
-    const l1 = [hx + Math.sin(a2 + 2.5) * hs, hy - Math.cos(a2 + 2.5) * hs], r1 = [hx + Math.sin(a2 - 2.5) * hs, hy - Math.cos(a2 - 2.5) * hs];
-    tctx.fillStyle = ar.power > 0.75 ? '#ff8a3d' : '#ffffff'; tctx.strokeStyle = '#1d2740'; tctx.lineWidth = 5 * DPR; tctx.lineJoin = 'round';
-    tctx.beginPath(); tctx.moveTo(tip[0] * DPR, tip[1] * DPR); tctx.lineTo(l1[0] * DPR, l1[1] * DPR); tctx.lineTo(r1[0] * DPR, r1[1] * DPR); tctx.closePath(); tctx.stroke(); tctx.fill();
-  }
 }
 const isBtn = (e) => e.target && e.target.closest && e.target.closest('.btn');
 window.addEventListener('pointerdown', (e) => {
@@ -498,9 +489,9 @@ function endShot(scored) {
   } else {
     showMessage('حاول مرة ثانية يا بطل!', true);
   }
-  setTimeout(() => { goalEl.className = ''; resetBall(); }, scored ? 2600 : 1800);
+  resetTimer = setTimeout(() => { goalEl.className = ''; resetBall(); }, scored ? 2600 : 1800);
 }
-function step(dt) {
+function physicsStep(dt) {
   if (state.phase === 'flying' || state.phase === 'done') {
     // Magnus effect: a sideways push from the spin, which makes the curve
     const w = ball.angularVelocity, v = ball.velocity;
@@ -509,6 +500,12 @@ function step(dt) {
     ball.applyForce(new CANNON.Vec3(k * (w.y * v.z - w.z * v.y), k * (w.z * v.x - w.x * v.z) * 0.0, k * (w.x * v.y - w.y * v.x)));
   }
   world.step(1 / 120, dt, 4);
+}
+let acc = 0;
+function step(dt) {
+  // fixed 1/60 s steps, so the ball curves and flies the same on every phone, fast or slow
+  acc = Math.min(acc + dt, 0.1);
+  while (acc >= 1 / 60) { acc -= 1 / 60; physicsStep(1 / 60); }
   if (state.phase === 'flying') {
     state.shotTime += dt;
     const bp = ball.position;
@@ -599,4 +596,4 @@ onResize();
 camera.position.copy(CAM_POS);
 camera.lookAt(0, 1.3, GOAL_Z + 6);
 frame();
-window.__game = { state, camera, kick };
+window.__game = { state, camera, kick, ball };
