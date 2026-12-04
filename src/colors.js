@@ -1,0 +1,30 @@
+// Single color palette for the whole game. Use these everywhere so the look stays consistent.
+export const COLORS = {
+  ink: 0x1d2740,           // soft dark outline color
+  grassLight: '#6edc58',
+  grassDark: '#45bb47',
+  grassOuter: '#3aa845',
+  line: '#ffffff',
+  skyTop: 0x3aa8f0,
+  skyMid: 0x8fd8ff,
+  skyBottom: 0xfff1c9,     // warm horizon (golden afternoon of the neighborhood pitch)
+  sun: 0xfff0c4,
+  hemiSky: 0xbfe6ff,
+  hemiGround: 0x6fbf5a,
+  ball: 0xffffff,
+  ballPatch: '#2a3558',
+  post: 0xffffff,
+  net: 0xffffff,
+  yellow: 0xffd23f,
+  orange: 0xff8a3d,
+  sky: 0x4fc3f7,
+  green: 0x5bd16b,
+  pink: 0xff9ecb,
+  trunk: 0x8a5a3c,
+  leaf: 0x39b54a,
+  leaf2: 0x7bd957,
+  stand: 0x9aa7c7,
+  standDark: 0x6e7ba3,
+  crowd: [0xff6b6b, 0xffd23f, 0x4fc3f7, 0x5bd16b, 0xff9ecb, 0xff8a3d, 0xb388ff, 0xffffff],
+  confetti: [0xffd23f, 0xff8a3d, 0x4fc3f7, 0x5bd16b, 0xff9ecb, 0xffffff],
+};
