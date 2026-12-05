@@ -71,6 +71,7 @@ export function initLook(ctx) {
     sun.castShadow = hi;
     tufts.visible = hi;
     document.body.classList.toggle('lowfx', !hi);
+    window.dispatchEvent(new Event('cjquality'));
     const b = document.getElementById('qBtn');
     if (b) b.textContent = saved === 'auto' ? 'تلقائي' : hi ? 'عالية' : 'خفيفة';
   }
