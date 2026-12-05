@@ -294,6 +294,12 @@ Toon Shading بتدرج 3 إلى 4 درجات (Gradient Map) مع حدود سو�
 - Rollback: git tag hero-v1 is the version before this round.
 
 ## Round 8: custom cartoon head for the hero
-- The hero now has a cartoon head built in code (src/cartoonhead.js): round face, ears, nose, mouth, thin brown-black brows, brown eyes, light olive skin, short black hair as a round bowl with a straight fringe. It is made of simple shapes and colors only. No photo and no image of anyone is used anywhere in the repo.
-- The original model head triangles are removed for the hero only. The other players keep the free Quaternius head.
-- Repo was recreated clean (new history) before this round. Model files now have number prefixes (1-11-skin_light.jpg to 5-15-anims.glb). Rollback: git tag hero-clean.
+- The hero got a cartoon head built in code (src/cartoonhead.js): round face, ears, nose, mouth, thin brows, brown eyes, light olive skin, short black hair as a round bowl with a straight fringe. Simple shapes and colors only. No photo and no image of anyone is used anywhere in the repo.
+- The original model head triangles are removed for the hero only. Other players keep the free Quaternius head.
+- The repo was recreated clean (new history) before this round. Model files now have number prefixes (1-11-skin_light.jpg to 5-15-anims.glb). Rollback: git tag hero-clean.
+
+## Round 9: the hero is a child
+- Ali dropped the goal of looking like a real person. The hero is now a generic cute child: whole-body child proportions on the same free rig. Overall size 76%, narrower body, shorter and thinner legs, shorter arms, a bigger head (1.5x). The kit (Sun Stars, number 10), the name label, the three goal moves, the miss slump, aiming and the shot are unchanged.
+- How: bone scales are set for the hero only (src/players.js, kit.child in src/step2.js). The animation clips no longer carry scale tracks, so the scales stay.
+- Limit: the free body model is an adult athletic body, so the chest and legs still show some muscle shapes under the kit.
+- Rollback: git tag hero-cartoonhead is the version before this round.
