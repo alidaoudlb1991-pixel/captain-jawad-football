@@ -236,3 +236,15 @@ Toon Shading بتدرج 3 إلى 4 درجات (Gradient Map) مع حدود سو�
 - Settings panel (button "الإعدادات", bottom right): keeper level, wall count, cones, and a "المرحلة التجريبية" button that sets everything to the demo level (slow keeper, 3 wall players, cones on). Settings are remembered on the phone.
 - Step 1 controls (aim, trail, reset) are unchanged.
 - Code: src/step2.js is new. main.js only has small hooks for it.
+
+## Graphics round 1 (done, waiting for Ali's check)
+- Real shadows for the keeper, wall players, cones, goal and ball. Ball is a bit smaller with a ground shadow.
+- Richer grass: new pitch texture (stripes, patches, blades, darker edges) plus small 3D grass tufts near the camera.
+- Better goal: thicker frame, finer net, net ripple when the ball hits it.
+- Warmer sky, light and sun glow, 8 more clouds.
+- Effects: confetti, corner sparkles, dust where the ball lands, a quick flash on a goal.
+- UI polish: glossy buttons and chips, glowing goal text, soft vignette.
+- Camera slightly lower and behind the ball. Aim and physics are NOT changed (same results as Step 2 in the tests).
+- Quality switch in settings (auto / low / high). Auto drops to low if the phone is slow. URL ?q=low or ?q=high forces it.
+- Rollback: git tag step2-stable is the Step 2 version.
+- Code: src/look.js is new.
