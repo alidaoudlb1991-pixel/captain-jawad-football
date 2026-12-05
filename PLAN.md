@@ -1,0 +1,294 @@
+# خطة مشروع: مغامرة كابتن جواد (لعبة كرة قدم ثلاثية الأبعاد)
+
+> الحالة: الخطوتان 0 و1 مكتملتان. الخطوة التالية: الخطوة 2 (الحارس والعوائق) عند كتابة "كمل".
+
+## إجابات الخطوة 0
+
+### المجموعة (أ) - البطل
+- الاسم الذي يظهر باللعبة: **كابتن جواد** (الاسم الأول فقط، بدون اسم العائلة أو المدينة).
+- رقم القميص: **10**.
+- الشكل (وصف فقط، الصورة لا تُرفع ولا تُحفظ): شعر أسود أو بني غامق قصير بغرّة مستقيمة على الجبين، بشرة فاتحة قمحية، عيون بنية غامقة، بدون نظارة، وجه مدوّر لطيف. **بدون شامة** على الوجه.
+- حركات الاحتفال (ثلاث حركات عامة بدون أي اسم لاعب حقيقي في اللعبة أو الريبو):
+  1. قفزة في الهواء مع دوران وفتح الذراعين.
+  2. تشبيك الذراعين أمام الصدر.
+  3. انحناءة مع يد تطلق خيطًا (أسلوب "الرجل العنكبوت" العام، بدون اسم أي شخصية).
+
+### المجموعة (ب) - الفريق والعالم
+- القمصان والألوان والشورتات: اختيار من عدة قمصان وعدة ألوان وعدة شورتات، ويقدر يغيّرها بعد نهاية كل مرحلة.
+- اسم الفريق (خيالي): **نجوم الشمس**. بدائل: صقور الحارة، أبطال البرق، نمور الملعب، شهب الأمل.
+- المدرب: **المدرب سالم** (اسم خيالي).
+- زملاء الفريق: بدون أسماء جاهزة، مع خيار داخل اللعبة ليسمّي اللاعبين بنفسه إذا أحب.
+- الحيوان الأليف: لا يوجد.
+- أسماء الأندية واللاعبين والمنافسين: كلها خيالية ومناسبة للأطفال.
+
+### المجموعة (ج) - التقني
+- الجهاز: **أندرويد** (موبايل، شاشة أفقية، لمس).
+- الهتاف: **"جواد! جواد!"**.
+- تسجيلات صوتية خاصة: لا حاليًا، ربما في تحديث لاحق.
+- اسم الريبو: `captain-jawad-football` (عام لأن GitHub Pages).
+- صور أو رسومات إضافية: لا حاليًا. القرار الفني والتصميمي بيدي، والنتيجة المطلوبة فخمة وجذابة.
+
+## تقدم الخطوات
+- [x] الخطوة 0: الأسئلة والتجهيز (الريبو، PLAN.md، CREDITS.md)
+- [x] الخطوة 1: الأساس والنشر (مشروع Vite وThree.js وcannon-es، ملعب كرتوني، مرمى بشبكة، تسديد بالسحب مع لفّ، رسالة جوووول، زر إعادة، نشر عبر GitHub Actions)
+- [ ] الخطوة 2: الحارس والعوائق
+- [ ] الخطوة 3: شخصية البطل
+- [ ] الخطوة 4: نظام المراحل
+- [ ] الخطوة 5: العملات والمتجر والترقيات
+- [ ] الخطوة 6: الواجهة العربية وتجربة الطفل
+- [ ] الخطوة 7: المؤثرات والاحتفالات
+- [ ] الخطوة 8: الأداء والتجربة النهائية
+
+## سجل التنفيذ
+### الخطوة 1 (مكتملة)
+- ما أُنجز: ملعب كرتوني بخطوط عشب وسماء متدرجة وغيوم وجمهور متحرك ومنازل وأشجار ولوحات إعلانية خيالية، مرمى بشبكة، كرة بحدود سوداء، كاميرا خلف الكرة، تسديد بالسحب (طول وسرعة السحب = القوة، الاتجاه = الاتجاه، الانحناء = لفّ الكرة)، رسالة "جوووول!"، عدّاد أهداف ومحاولات، زر إعادة.
+- الأسلوب: MeshToonMaterial بتدرج 4 درجات، حدود سوداء، إضاءة شمس وحافة وهيمسفير، ACES، توهج خفيف، SMAA.
+- لوحة الألوان في src/colors.js.
+- إصلاحات بعد تجربة الموبايل (الخطوة 1):
+  - التحكم: اتجاه الكرة يتبع اتجاه السحب (يمين/يسار)، طول وسرعة السحب يحددان القوة والارتفاع، والسحب المنحني (قوس) يلفّ الكرة بنفس جهة القوس. تسامح مع ارتعاش الإصبع. الحساب في src/aim.js.
+  - أثر الإصبع (خط أصفر) وسهم توقع اتجاه الكرة من الكرة نفسها، ويظهر على اللمس.
+  - كرة كلاسيكية: 12 خماسي أسود و20 سداسي أبيض بترتيب صحيح، حدود كرتونية، لمعة خفيفة، ودوران واضح في الطيران.
+  - الواجهة: العنوان وعدّاد الأهداف لا يتداخلان على الجوال (عمودي وأفقي)، وزر "إعادة" منفصل عن نص التعليمات.
+- المتبقي من الخطوة 1: لا شيء.
+- ملاحظة: الإعداد "جودة عالية/متوسطة/منخفضة" يُضاف في خطوة الإعدادات (6) وخطوة الأداء (8).
+
+---
+
+# نص الخطة الأصلي كاملًا
+
+مرحبًا Instinct، أريدك أن تبني معي مشروع لعبة من الصفر. أنا لست مبرمجًا، فاشرح لي كل شيء بكلام بسيط وباللغة العربية.
+==============================
+أولًا: فكرة المشروع
+لعبة كرة قدم ثلاثية الأبعاد (3D) بأسلوب كرتوني ملوّن (Stylized / Low-poly)، قريبة من فكرة لعبة "Soccer Super Star": اللاعب يسحب بإصبعه على الشاشة ليسدد الكرة، وإذا كان السحب منحنيًا تلف الكرة. اللعبة لطفل عمره 8 سنوات، وبطلها شخصية كرتونية مستوحاة من شكله واسمه. فيها مراحل ومهمات ونجوم وعملات ومتجر وترقيات وألقاب.
+==============================
+ثانيًا: قواعد العمل (مهمة جدًا)
+نفّذ خطوة واحدة فقط في كل مرة، ولا تبدأ الخطوة التالية أبدًا إلا عندما أكتب لك "كمل".
+في نهاية كل خطوة أرسل لي:
+ملخصًا بسيطًا لما فعلته.
+رابط اللعبة لأجربها.
+من 3 إلى 5 أشياء أجرّبها لأتأكد أن كل شيء يعمل.
+ماذا ستفعل في الخطوة التالية.
+إذا أخبرتك بمشكلة، أصلحها هي فقط دون أن تغيّر أشياء أخرى تعمل، ثم أرسل الرابط من جديد.
+لا تخترع الأسماء أو التفاصيل الشخصية. اسألني عنها دائمًا، وإذا احتجت أي معلومة غير موجودة هنا اسألني قبل التنفيذ.
+استخدم أدوات وموارد مجانية فقط. الموديلات والأصوات تكون برخصة CC0 أو رخصة مجانية تسمح بالاستخدام، واكتب مصدر كل ملف في ملف CREDITS.md.
+ممنوع استخدام شعارات أو أسماء أندية أو لاعبين حقيقيين. كل الفرق والأسماء خيالية.
+أنشئ في الريبو ملفًا اسمه PLAN.md يحتوي هذه الخطة كاملة مع إجاباتي على أسئلتك، وحدّثه بعد كل خطوة (ما أنجز وما المتبقي) حتى لا نضيع إذا طالت المحادثة.
+اكتب رسائل Commit واضحة لكل خطوة، حتى نستطيع الرجوع لأي نسخة سابقة إذا خرب شيء.
+إذا احتجت مني صلاحية أو إجراءً في حساب GitHub (مثل تفعيل GitHub Pages)، فاشرح لي بالضبط أين أضغط، خطوة بخطوة.
+==============================
+ثالثًا: الأدوات التقنية
+المحرك: Three.js مع Vite.
+الفيزياء: Rapier (أو cannon-es إذا كان أسهل وأخف).
+الشكل الكرتوني: MeshToonMaterial مع حدود سوداء (Outline)، وألوان زاهية، وإضاءة ناعمة، وظلال قليلة.
+الشخصيات والحركات: موديلات Low-poly مجانية من Quaternius أو Kenney أو Poly Pizza، ويفضَّل أن تكون فيها حركات جاهزة (ركض، تسديد، احتفال).
+الواجهة والقوائم: HTML وCSS فوق اللعبة، باللغة العربية واتجاه RTL. لا تكتب نصًّا عربيًا داخل المشهد ثلاثي الأبعاد لأنه يظهر مقلوبًا، واستخدم CSS2DRenderer أو HTML للاسم فوق رأس اللاعب.
+الحفظ: localStorage لحفظ المراحل والنجوم والعملات والمشتريات.
+النشر: GitHub Pages عن طريق GitHub Actions.
+لازم تعمل اللعبة بسلاسة على الموبايل والتابلت، بلمس الشاشة وبالشاشة الأفقية.
+==============================
+رابعًا: الصور والملفات (كيف نضيفها)
+عندما أرسل لك صورة أو ملفًا في المحادثة، احفظه في المجلد public/assets/images (والأصوات في public/assets/audio)، واعطه اسمًا إنجليزيًا واضحًا، واضغطه (الصور بصيغة WebP وحجم أقل من 300KB) حتى لا تثقل اللعبة.
+أخبرني دائمًا أين استخدمت كل صورة.
+أمثلة على ما قد أرسله: رسمة رسمها الطفل (نضعها في شاشة البداية أو خزانة الكؤوس)، شعار خيالي للفريق (على القميص)، صورة حيوانه الأليف (لنصنع شخصية مرافقة تشبهه)، وتسجيلات صوتية مني (هتافات أو كلمات تشجيع من الأب، نحوّلها لملفات mp3 داخل اللعبة).
+مهم جدًا للخصوصية: إذا أرسلت لك صورة حقيقية لوجه الطفل، استخدمها فقط لتكتب وصفًا لشكله (لون الشعر، التسريحة، لون البشرة، النظارة...). لا ترفعها إلى الريبو ولا تضعها داخل اللعبة أبدًا، لأن الريبو وGitHub Pages عامّان ويمكن لأي أحد رؤيتهما. ولا تضع في اللعبة إلا الاسم الأول أو اللقب، بدون اسم العائلة أو المدينة أو أي معلومة شخصية.
+==============================
+خامسًا: الخطوات
+--- الخطوة 0: الأسئلة والتجهيز ---
+اسألني الأسئلة التالية على دفعات، كل مجموعة لوحدها، وانتظر إجابتي:
+المجموعة (أ) - البطل:
+اسم الطفل أو لقبه الذي سيظهر في اللعبة؟ (مثل: كابتن يوسف)
+رقم القميص؟
+شكله: لون الشعر وتسريحته، لون البشرة، لون العينين، هل يلبس نظارة، وهل عنده شيء مميز (طاقية، سوار، أسنان أمامية مفقودة...)؟ أو أرسل لي صورة لأستخرج الوصف منها فقط.
+حركة الاحتفال التي يحبها؟
+المجموعة (ب) - الفريق والعالم:
+5. ألوانه المفضلة، وألوان القميص والشورت؟
+6. اسم خيالي للفريق؟ (اقترح علي 5 أسماء إذا لم يكن عندي اسم)
+7. اسم المدرب؟ (ممكن يكون الأب أو الأخ الكبير)
+8. أسماء زملاء الفريق؟ (أصدقاؤه أو إخوته، ويمكن تركها فارغة)
+9. هل عنده حيوان أليف ليكون مرافقًا في اللعبة؟ ما نوعه واسمه ولونه؟
+المجموعة (ج) - التفاصيل التقنية:
+10. على أي جهاز سيلعب؟ (آيفون، آيباد، أندرويد، كمبيوتر)
+11. ما الهتاف الذي يردده الجمهور؟ (مثلًا: "يوسف! يوسف!") وهل سأرسل تسجيلات صوتية خاصة؟
+12.
+
+اسم الريبو على GitHub؟ (اقترح: captain-[الاسم]-football)
+13. هل عندي صور أو رسومات أريد إضافتها؟
+بعد الإجابات: أنشئ الريبو وملف PLAN.md وملف CREDITS.md، وأرسل لي ملخص الإجابات لأؤكدها. لا تكتب أي كود للعبة في هذه الخطوة.
+--- الخطوة 1: الأساس والنشر ---
+مشروع Vite مع Three.js والفيزياء.
+ملعب صغير ملون بأسلوب كرتوني، فيه مرمى بشبكة، وكرة، وكاميرا من خلف الكرة.
+التسديد بالسحب: طول السحب وسرعته يحددان القوة، اتجاهه يحدد الاتجاه، وانحناؤه يعطي الكرة لفة (Curve) واقعية.
+رسالة "جوووول!" عند التسجيل، وزر إعادة.
+إعداد GitHub Actions والنشر على GitHub Pages، ثم أرسل لي الرابط واشرح لي كيف أفعّل Pages إن احتجت.
+--- الخطوة 2: الحارس والعوائق ---
+حارس مرمى كرتوني يتحرك ويحاول صد الكرة، وله مستوى صعوبة قابل للتعديل (من بطيء إلى سريع).
+جدار دفاعي من لاعبين (عدد قابل للتعديل)، وأقماع، وأهداف صغيرة (دوائر في زوايا المرمى).
+مرحلة تجريبية واحدة تجمع كل هذا.
+--- الخطوة 3: شخصية البطل ---
+موديل Low-poly مجاني بحركات (وقوف، ركض للكرة، تسديد، احتفال، حزن خفيف عند الخطأ).
+لوّنه حسب إجاباتي: الشعر والبشرة والقميص ورقمه، والنظارة إن وجدت.
+اسمه فوق رأسه.
+عند التسديد يركض للكرة ويسدد، وعند الهدف تشتغل حركة الاحتفال ويهتف الجمهور باسمه.
+الحيوان المرافق (إن وجد) يقف بجانب الملعب ويقفز فرحًا عند الهدف.
+اعرض عليّ صورة أو وصفًا للشخصية واسألني إن كنت أريد تعديلًا قبل أن تكمل.
+--- الخطوة 4: نظام المراحل ---
+ضع بيانات كل المراحل في ملف levels.json حتى يسهل تعديلها.
+شاشة خريطة ملونة فيها 6 عوالم، وفي كل عالم 5 مراحل:
+العالم 1 - ملعب الحارة:
+سدد في مرمى فارغ (مرحلة تعليمية)  2) سجّل بأقل من 3 محاولات  3) سجّل في الجهة اليمنى  4) سجّل في الجهة اليسرى  5) أول حارس (بطيء)
+العالم 2 - ملعب المدرسة:
+حارس عادي  7) اضرب هدف الزاوية  8) تخطَّ جدارًا من لاعبين  9) لفّ الكرة حول قمع  10) سجّل هدفين متتاليين
+العالم 3 - دوري المدينة:
+جدار من 3 لاعبين  12) هدف صغير متحرك  13) رياح خفيفة تحرّف الكرة  14) سجّل بكرة ملفوفة فقط  15) مباراة مصغرة: 3 أهداف من 5 محاولات
+العالم 4 - الدوري الوطني:
+حارس سريع  17) جدار يقفز  18) هدفان صغيران في نفس الوقت  19) تمريرة لزميل ثم تسديد  20) 5 ضربات جزاء
+العالم 5 - البطولة القارية:
+مطر وأرض زلقة  22) مدافعون يتحركون  23) الزاوية العليا فقط  24) تسديدة من بعيد  25) مرحلة الزعيم: حارس عملاق
+العالم 6 - كأس العالم:
+دور الـ16  27) ربع النهائي  28) نصف النهائي  29) ضربات ترجيح  30) النهائي الكبير
+التقييم بالنجوم: نجمة لإكمال المهمة، ونجمتان لإكمالها بمحاولات قليلة، و3 نجوم مع تحدٍّ إضافي (كرة ملفوفة أو إصابة هدف الزاوية).
+النجوم تفتح العوالم التالية، والصعوبة تزيد تدريجيًا وبهدوء لأن اللاعب طفل.
+كل ملعب له شكل مختلف (حارة، مدرسة، ملعب مدينة، استاد كبير، استاد ليلي، استاد كأس العالم).
+حفظ التقدم في localStorage.
+--- الخطوة 5: العملات والمتجر والترقيات ---
+عملات ذهبية مع كل مرحلة، ومكافأة أكبر للنجوم الثلاث.
+متجر فيه:
+أحذية تحسّن المهارات (حذاء البرق: قوة / حذاء الصقر: دقة / حذاء الإعصار: لفة أقوى)
+قمصان بألوان مختلفة
+كرات خاصة (ذهبية، مشتعلة، مضيئة، ثلجية) مع مؤثر ذيل خلفها
+شاشة مهارات بأشرطة: القوة، الدقة، اللفة.
+ألقاب تتطور: مبتدئ ← نجم الحارة ← هداف المدينة ← نجم الوطن ← أسطورة ← بطل العالم.
+خزانة كؤوس فيها كأس لكل عالم يكمله، وميداليات للإنجازات (أول هدف، 10 أهداف ملفوفة، 30 نجمة...).
+--- الخطوة 6: الواجهة العربية وتجربة الطفل ---
+كل الواجهة بالعربي وRTL، بخط عربي واضح ومجاني (مثل Cairo أو Tajawal)، وأزرار كبيرة ملونة.
+شاشة بداية فيها شخصية البطل واسم اللعبة "مغامرة [الاسم]".
+شرح مصور بسيط في أول مرحلة (يد متحركة توضح السحب).
+المدرب يظهر برسائل قصيرة: تشجيع عند الخطأ ("حاول مرة ثانية يا بطل!") ومدح عند النجاح. لا يوجد عقاب أو خسارة محبطة.
+إعدادات: الصوت والموسيقى، وزر "إعادة التقدم" بتأكيد مزدوج حتى لا يمسحه الطفل بالخطأ.
+--- الخطوة 7: المؤثرات والاحتفالات ---
+أصوات: ركلة، صافرة، ارتطام بالقائم، جمهور، هتاف باسمه (وتسجيلاتي الصوتية إن أرسلتها).
+مؤثرات: نجوم وقصاصات ورق ملونة عند الهدف، واهتزاز خفيف للشبكة، وتصوير بطيء لأهداف الزاوية.
+بعد الفوز بالنهائي: مشهد احتفال كبير، البطل يرفع الكأس، ألعاب نارية، ورسالة "مبروك يا [الاسم]، أنت بطل العالم!" مع اسمه على الشاشة.
+--- الخطوة 8: الأداء والتجربة النهائية ---
+اجعل اللعبة خفيفة على الأجهزة الضعيفة: موديلات قليلة، ظلال بسيطة، وخيار "جودة منخفضة" تلقائي.
+حوّلها إلى PWA حتى أضيفها للشاشة الرئيسية كأنها تطبيق، وتعمل بدون إنترنت بعد أول تشغيل.
+اشرح لي كيف أضيفها للشاشة الرئيسية على جهاز الطفل.
+
+أرسل لي قائمة فحص نهائية أجربها، وحدّث PLAN.md وCREDITS.md.
+==============================
+ابدأ الآن بالخطوة 0 فقط: اسألني أسئلة المجموعة (أ) وانتظر إجابتي.
+
+رسالة مهمة جدًا قبل أن تكمل: أريد أن تكون رسومات اللعبة جميلة وقوية ومبهجة للأطفال. أضف هذا القسم كاملًا إلى ملف PLAN.md تحت عنوان "الهوية البصرية"، والتزم به في كل الخطوات من الآن. وإذا كنت قد نفذت شيئًا قبل هذه الرسالة فطبّق عليه هذه المعايير في الخطوة الحالية. لا تبدأ خطوة جديدة بسبب هذه الرسالة، بل استمر على قاعدة "خطوة واحدة وانتظر كمل".
+==============================
+
+# الهوية البصرية
+الإحساس العام:
+أريد لعبة تبدو احترافية ومصقولة مثل ألعاب الموبايل الكرتونية الحديثة: مبهجة ومشرقة ومليئة بالحياة. لا أريد شكلًا بدائيًا أو رماديًا أو مكعبات بسيطة.
+كل شيء مناسب لطفل عمره 8 سنوات: لطيف ومرح، بلا عنف ولا ألوان قاتمة ولا مشاهد مخيفة.
+استلهم الأسلوب العام فقط (دون نسخ أي شخصيات أو تصاميم) من ألعاب كرتونية مشهورة بألوانها الجميلة وشخصياتها الممتلئة اللطيفة.
+الألوان:
+ضع لوحة ألوان (Color Palette) ثابتة للعبة كلها في ملف واحد مثل colors.js، واستخدمها في كل مكان حتى يكون الشكل متناسقًا.
+عشب أخضر زاهٍ ومشبع فيه خطوط تقطيع فاتحة وغامقة مثل الملاعب الحقيقية، وسماء زرقاء متدرجة فيها غيوم كرتونية ناعمة، وإضاءة شمس دافئة.
+ألوان مرحة للواجهة: أصفر وبرتقالي وأزرق سماوي وأخضر ووردي فاتح، مع تباين واضح حتى تكون الأشياء المهمة (الكرة والمرمى والأهداف) واضحة دائمًا.
+لكل عالم جو لوني خاص: الحارة بإضاءة العصر الذهبية، المدرسة صباحًا مشرقًا، المدينة بسماء صافية، الاستاد الوطني بأضواء كبيرة، القاري ليلًا بأضواء كاشفة ومطر لامع، وكأس العالم بالذهبي والألعاب النارية.
+الشخصيات:
+شخصيات كرتونية بنسب لطيفة: رأس أكبر قليلًا من الطبيعي، وعيون معبّرة كبيرة، وابتسامة واضحة، وأطراف ممتلئة ناعمة.
+تعابير وجه تتغير: فرح عند الهدف، تركيز قبل التسديد، ودهشة لطيفة عند الخطأ (وليس حزنًا محبطًا).
+حركات حيوية فيها مبدأ "الضغط والتمدد" (Squash and Stretch): الكرة تنضغط عند الركلة، والشخصية تقفز بمرونة عند الاحتفال.
+الحارس والمدافعون شخصيات مضحكة ولطيفة، وليسوا أعداء مخيفين.
+اختر حزمة موديلات واحدة متناسقة الأسلوب (من Quaternius أو Kenney) ولا تخلط أساليب مختلفة، حتى لا يبدو شكل اللعبة غير متناسق.
+جودة الرسومات (تقنيًا):
+Toon Shading بتدرج 3 إلى 4 درجات (Gradient Map) مع حدود سوداء ناعمة (Outline) حول الشخصيات والكرة والمرمى.
+إضاءة جميلة: شمس رئيسية بظلال ناعمة تحت الشخصيات والكرة على الأقل، وإضاءة محيطة (Hemisphere Light)، وإضاءة حافة (Rim Light) تجعل الشخصيات بارزة.
+معالجة لاحقة (Post-processing): Tone Mapping من نوع ACES، وتوهج خفيف (Bloom) للكرات الخاصة والكؤوس والنجوم، وتنعيم للحواف (FXAA أو SMAA).
+تفاصيل في الملعب: جمهور كرتوني ملون يتحرك ويقفز، وأعلام ترفرف، ولوحات إعلانية بأسماء خيالية مضحكة، وأشجار وبيوت حول ملعب الحارة، وشبكة مرمى تهتز عند الهدف.
+مؤثرات جذابة: غبار وعشب يتطاير عند الركلة، وأثر ملون خلف الكرة، ونجوم وقصاصات ملونة عند الهدف، وبريق على العملات الذهبية.
+الجودة والأداء معًا:
+اجعل الجودة الافتراضية "عالية" وجميلة، مع نظام تلقائي يخفف بعض التأثيرات فقط إذا كان الجهاز ضعيفًا وبطيئًا فعلًا، ويبقى الشكل كرتونيًا جميلًا حتى في الجودة المنخفضة.
+هذا يعدّل ما كتبته سابقًا عن "ظلال قليلة" وعن "الجودة المنخفضة" في الخطوة 8: الأولوية للجمال، ونخفف فقط عند الحاجة.
+ضع في الإعدادات خيار جودة: عالية / متوسطة / منخفضة.
+الواجهة والقوائم:
+أزرار كبيرة دائرية الحواف، بألوان زاهية وظل أسفلها، وتتحرك بارتداد لطيف عند الضغط عليها.
+أيقونات كرتونية واضحة، ونصوص قليلة، وخط عربي مرح وواضح مثل Baloo Bhaijaan 2 أو Lalezar للعناوين، وCairo أو Tajawal للنصوص.
+انتقالات ناعمة بين الشاشات، ونجوم التقييم تظهر واحدة تلو الأخرى مع صوت ولمعة.
+خريطة المراحل ملونة على شكل طريق متعرج بين جزر أو مناطق، لكل عالم شكله الخاص، وتظهر عليها الشخصية واقفة عند المرحلة الحالية.
+المراجعة البصرية في كل خطوة:
+في نهاية كل خطوة، أرسل لي لقطة شاشة (Screenshot) للعبة إن استطعت، أو وصفًا دقيقًا لشكلها.
+اسألني: "هل أعجبك الشكل؟ هل تريد ألوانًا أو تفاصيل مختلفة؟"، ولا تنتقل للخطوة التالية قبل موافقتي.
+إذا كان شكل أي شيء بسيطًا أو باهتًا، حسّنه بنفسك واقترح عليّ تحسينات.
+أكّد لي أنك أضفت هذا القسم إلى PLAN.md، ثم أكمل من حيث توقفنا.
+
+
+## Step 1 fix round 2 (aim, height, popup, reset)
+- Aim rule changed: the ball now ends up where the finger ENDED, seen from the ball. A bent swipe makes the ball start on the bend side and curve back to that same spot. The old white aim arrow is removed (Ali asked); only the yellow finger trail stays.
+- The start direction is solved with a small copy of the game physics, so the result matches what the ball really does. A shot aimed at the post or just beside it is pulled inside the goal. Wide shots still miss.
+- Height now depends on swipe length as well as speed. Long slow swipes loft the ball. Highest peak is about 2.8 m, under the 3.4 m bar.
+- The physics now runs in fixed 1/60 s steps, so the curve is the same on a slow or fast phone.
+- The goal popup moved up into the sky so it does not cover the goal.
+- Reset button reacts at touch-down (a thumb that slides a little cancels a normal click on Android). A pending auto reset is cancelled when the button is used.
+
+## Step 2: goalkeeper and obstacles (done, waiting for Ali's check)
+- Funny cartoon keeper (big head, cap, big eyes, big gloves). Difficulty: off / slow / normal / fast. Slow waits longer, dives slower and guesses worse. Default is slow.
+- Defensive wall of 0 to 5 players (default 3). It stands on the left side like a real free kick, so the keeper stays visible.
+- 4 cones as obstacles. They can be turned off.
+- Corner targets: the 2 top rings plus 2 low rings. A goal through a ring says "هدف الزاوية!" and gives a star (new "نجوم" counter).
+- The keeper has a real body in the physics: a save stops the shot with "الحارس صدّها!". A ball that bounces back from the wall or a cone is just a miss.
+- Settings panel (button "الإعدادات", bottom right): keeper level, wall count, cones, and a "المرحلة التجريبية" button that sets everything to the demo level (slow keeper, 3 wall players, cones on). Settings are remembered on the phone.
+- Step 1 controls (aim, trail, reset) are unchanged.
+- Code: src/step2.js is new. main.js only has small hooks for it.
+
+## Graphics round 1 (done, waiting for Ali's check)
+- Real shadows for the keeper, wall players, cones, goal and ball. Ball is a bit smaller with a ground shadow.
+- Richer grass: new pitch texture (stripes, patches, blades, darker edges) plus small 3D grass tufts near the camera.
+- Better goal: thicker frame, finer net, net ripple when the ball hits it.
+- Warmer sky, light and sun glow, 8 more clouds.
+- Effects: confetti, corner sparkles, dust where the ball lands, a quick flash on a goal.
+- UI polish: glossy buttons and chips, glowing goal text, soft vignette.
+- Camera slightly lower and behind the ball. Aim and physics are NOT changed (same results as Step 2 in the tests).
+- Quality switch in settings (auto / low / high). Auto drops to low if the phone is slow. URL ?q=low or ?q=high forces it.
+- Rollback: git tag step2-stable is the Step 2 version.
+- Code: src/look.js is new.
+
+## Players round: realistic players, sizes, shooter (done, waiting for Ali's check)
+- Realistic-stylized players (free CC0 bodies). Kit is built in code on the body: loose shirt with sleeve trim, shorts, socks, boots, keeper gloves, hair. No numbers, no logos, no real names.
+- The wall (3 players), the keeper and a new shooter (red kit) use the same rig. Wall hops with arms up when the ball is kicked. Keeper dives with arms up.
+- Shooter stands beside and behind the ball, runs up and kicks (the ball leaves when his foot arrives, about 0.4 s). The run-up and the leg swing are made in code. Free kick or dive animations do not exist in the free packs.
+- Real sizes: players 1.75 m, ball 28 cm across (a real ball is 22 cm; a bit bigger so it stays visible on a phone), goal 7.32 m x 2.44 m, cones about 35 cm, wall 9.5 m from the ball. The keeper and the wall hit-boxes were resized to match. The ball physics runs in smaller steps so a fast small ball cannot pass through a post.
+- Camera pulled back and a bit higher so the shooter shows in the lower foreground.
+- Aim: the ball goes where the finger ends. The mapping is now computed from the real camera, so it stays right if the camera changes (tested: right 8, 22, 30 land exactly on the predicted spot).
+- Cartoon players stay as the fallback: quality "low", ?q=low, ?cartoon=1, or if the models do not load. Models are about 5 MB and load once. Real phone speed is not measured yet.
+- Rollback: git tag round1-stable is the version before this round; step2-stable is the Step 2 version.
+- Code: src/players.js is new (kit, hair, poses). Models are in public/models.
+
+## Round 3: feedback after the live test
+- Grass tufts (the 3D blades near the camera) removed. The grass texture stays.
+- Cones are off by default now (a saved old setting is reset once). They stay as a training option in settings ("الأقماع") and in the demo button. They are a bit larger (about 55 cm).
+- Zoom: pinch with two fingers, mouse wheel, or "التقريب" - / + in settings. Range 0.7x to 1.8x, remembered on the phone. Zoom changes the field of view and aim.js reads the same zoom, so the ball still goes where the finger points at every zoom level. A pinch cancels the swipe, it never kicks.
+- Rollback: git tag players-stable is the version before this round.
+
+## Round 4: loading screen and curve
+- Loading screen ("جاري التحميل..." with the title) shows first and stays until the real players are ready, so the cartoon players never flash. If the quality is low or ?cartoon=1, it goes away at once and the cartoon players are used. If the models need more than 15 seconds, it gives up and shows the cartoon players. Models are cached by the browser after the first visit.
+- Curve is much more responsive: smaller dead zone, 1.8x gain, and a stronger spin (max 120, was 45). A 30 degree bend now moves the ball about 0.9 m sideways at mid flight (was about 0.15 m). The ball still lands on the spot the finger ended on.
+- Settings has a new row "الانحناء" (- / +, from 0.5 to 2, default 1), remembered on the phone.
+- Rollback: git tag curve-stable is the version before this round.
+
+## Round 5: speed and size
+- Settings has a new row "الأرقام (FPS)". The demo button turns it on too. It shows FPS (and the lowest FPS in the last second) and the load time in seconds. If FPS is under 30 on the phone, graphics get lighter before the hero is added.
+- Size: all game files are now 1.7 MB in total (was 6.0 MB). No file is over 5 MB. body.glb 1.54 MB to 0.71 MB (WebP textures). anims.glb 3.05 MB to 0.07 MB (only the two animations the game uses, unused data removed). Hair 0.34 MB to 0.04 MB and 0.35 MB to 0.05 MB. The model files are now named 11 to 15 (11-skin_light.jpg, 12-Hair_Buzzed.glb, 13-Hair_SimpleParted.glb, 14-body.glb, 15-anims.glb).
+- The shooting hint now shows only until the first shot, then it stays hidden.
+- The title has a thicker dark outline and shadow, so it reads clearly on the sky.
+- The two low corner rings are drawn on top of the wall, so the bottom-left ring is no longer hidden.
+- Rollback: git tag speed-stable is the version before this round.
+
+## Round 6: Step 3, the hero (Captain Jawad)
+- The hero uses the same Quaternius rig as the other players. He wears the Sun Stars kit: sun yellow shirt with orange trim, orange shorts, yellow socks. Shirt number 10 is on the back (this is Ali's own spec for the hero). His name "كابتن جواد" (first name only) floats above his head.
+- Look: short dark hair and light wheat skin. No photo and no surname are used anywhere in the repo.
+- Run-up and kick: he runs to the ball and kicks it when the ball is shot (already there from before).
+- Goal: he plays one of three happy moves in turn (spin jump with open arms, arms crossed, bow). The crowd chant "جواد! جواد! جواد!" shows as big words on screen (there is no sound file in the game). Miss: he drops his head and shoulders for a moment (a small sad move), then goes back.
+- Speed (lighter, so FPS stays above 30): the extra clothing layers on the players no longer cast shadows (about 30 shadow draws per frame down to about 5), the shadow map is 1024 instead of 2048, the pixel ratio is capped at 1.5 (was 2), and the goal confetti is 70 pieces with shared materials (was 150 pieces, each with its own material and fading).
+- Rollback: git tag hero-before is the version before this round.
+
+## Round 7: the hero's look
+- Hero look revised: lighter olive skin tone (made in code from the same free texture, softer face), thick black eyebrows, short black hair with a straight fringe across the forehead, a slightly bigger head. No mole. Same Quaternius rig, Sun Stars kit and number 10. The face shape is only roughly like him, because the free body model has one adult-style face.
+- No photo and no surname are stored in the repo.
+- Rollback: git tag hero-v1 is the version before this round.
