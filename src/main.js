@@ -1,6 +1,7 @@
 import { initLevels } from './levels.js';
 import { initMech } from './mech.js';
 import { initWorldLook } from './worldlook.js';
+import { shop } from './shop.js';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -361,6 +362,21 @@ for (let i = 0; i < 16; i++) {
   m.visible = false;
   scene.add(m); trail.push(m);
 }
+// special balls from the shop: a colour tint on the ball and its own trail colours
+const BALL_LOOK = {
+  k_classic: { tint: 0xffffff, glow: 0x000000, t: [COLORS.yellow, COLORS.orange] },
+  k_gold: { tint: 0xffd23f, glow: 0x3a2a00, t: [0xffd23f, 0xfff3a0] },
+  k_fire: { tint: 0xff7a3a, glow: 0x4a1000, t: [0xff3d00, 0xffa000] },
+  k_glow: { tint: 0x9dffc4, glow: 0x1a8a50, t: [0x7dffb0, 0xffffff] },
+  k_ice: { tint: 0xa8f0ff, glow: 0x103a50, t: [0x8be9ff, 0xffffff] },
+};
+function applyBall() {
+  const it = shop.equipped('balls'), L = BALL_LOOK[it ? it.id : 'k_classic'] || BALL_LOOK.k_classic;
+  ballMesh.material.color.setHex(L.tint);
+  if (ballMesh.material.emissive) ballMesh.material.emissive.setHex(L.glow);
+  trail.forEach((m, i) => m.material.color.setHex(L.t[i % 2]));
+}
+shop.listeners.push(applyBall); applyBall();
 // a soft blob shadow under the ball (always visible, even high in the air)
 const blob = new THREE.Mesh(new THREE.CircleGeometry(0.55, 24), new THREE.MeshBasicMaterial({ color: 0x0b2a12, transparent: true, opacity: 0.35, depthWrite: false }));
 blob.rotation.x = -Math.PI / 2; scene.add(blob);
