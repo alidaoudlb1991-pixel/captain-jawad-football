@@ -259,3 +259,9 @@ Toon Shading بتدرج 3 إلى 4 درجات (Gradient Map) مع حدود سو�
 - Cartoon players stay as the fallback: quality "low", ?q=low, ?cartoon=1, or if the models do not load. Models are about 5 MB and load once. Real phone speed is not measured yet.
 - Rollback: git tag round1-stable is the version before this round; step2-stable is the Step 2 version.
 - Code: src/players.js is new (kit, hair, poses). Models are in public/models.
+
+## Round 3: feedback after the live test
+- Grass tufts (the 3D blades near the camera) removed. The grass texture stays.
+- Cones are off by default now (a saved old setting is reset once). They stay as a training option in settings ("الأقماع") and in the demo button. They are a bit larger (about 55 cm).
+- Zoom: pinch with two fingers, mouse wheel, or "التقريب" - / + in settings. Range 0.7x to 1.8x, remembered on the phone. Zoom changes the field of view and aim.js reads the same zoom, so the ball still goes where the finger points at every zoom level. A pinch cancels the swipe, it never kicks.
+- Rollback: git tag players-stable is the version before this round.
