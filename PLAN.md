@@ -271,3 +271,11 @@ Toon Shading بتدرج 3 إلى 4 درجات (Gradient Map) مع حدود سو�
 - Curve is much more responsive: smaller dead zone, 1.8x gain, and a stronger spin (max 120, was 45). A 30 degree bend now moves the ball about 0.9 m sideways at mid flight (was about 0.15 m). The ball still lands on the spot the finger ended on.
 - Settings has a new row "الانحناء" (- / +, from 0.5 to 2, default 1), remembered on the phone.
 - Rollback: git tag curve-stable is the version before this round.
+
+## Round 5: speed and size
+- Settings has a new row "الأرقام (FPS)". The demo button turns it on too. It shows FPS (and the lowest FPS in the last second) and the load time in seconds. If FPS is under 30 on the phone, graphics get lighter before the hero is added.
+- Size: all game files are now 1.7 MB in total (was 6.0 MB). No file is over 5 MB. body.glb 1.54 MB to 0.71 MB (WebP textures). anims.glb 3.05 MB to 0.07 MB (only the two animations the game uses, unused data removed). Hair 0.34 MB to 0.04 MB and 0.35 MB to 0.05 MB. The model files are now named 11 to 15 (11-skin_light.jpg, 12-Hair_Buzzed.glb, 13-Hair_SimpleParted.glb, 14-body.glb, 15-anims.glb).
+- The shooting hint now shows only until the first shot, then it stays hidden.
+- The title has a thicker dark outline and shadow, so it reads clearly on the sky.
+- The two low corner rings are drawn on top of the wall, so the bottom-left ring is no longer hidden.
+- Rollback: git tag speed-stable is the version before this round.
