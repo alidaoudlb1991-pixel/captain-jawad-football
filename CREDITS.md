@@ -40,3 +40,6 @@
 
 - It is a cartoon illustration, not a photo of a real person. First name only. The portrait is embedded as a small image inside src/portrait.js.
 - Step 4 (levels, map, world looks, special levels) adds no other external assets: everything is code and colours.
+
+## Step 5 (coins, shop, skills, cups)
+- No new external assets. Coin icon, trophies, medals, shop icons and ball trails are made in code. The icons use standard emoji characters from the phone's own font.
