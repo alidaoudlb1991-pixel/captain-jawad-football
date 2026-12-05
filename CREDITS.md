@@ -43,3 +43,6 @@
 
 ## Step 5 (coins, shop, skills, cups)
 - No new external assets. Coin icon, trophies, medals, shop icons and ball trails are made in code. The icons use standard emoji characters from the phone's own font.
+
+## Step 6 (Arabic UI)
+- Fonts: Cairo (Mohamed Gaber) and Lalezar (Borna Izadpanah), SIL Open Font License 1.1, from the @fontsource npm packages, embedded in src/fonts.css. Nothing else new; the start screen, coach and settings are code.
