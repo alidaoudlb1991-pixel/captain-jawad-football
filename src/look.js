@@ -1,14 +1,22 @@
-// Graphics extras: sun glow, dust, sparkles, flash, and a simple quality switch.
+// Graphics extras: sun glow, dust, sparkles, flash, and a 3-level quality switch (auto/high/medium/low).
 // Nothing here touches aiming or physics.
 import * as THREE from 'three';
 import { COLORS } from './colors.js';
 
+const Q_NAMES = { auto: 'تلقائي', high: 'عالية', medium: 'متوسطة', low: 'خفيفة' };
+const Q_ORDER = ['auto', 'high', 'medium', 'low'];
+// Label for the settings screen; reads the saved choice straight from storage.
+export function qualityLabel() {
+  const s = localStorage.getItem('cj_quality') || 'auto';
+  return Q_NAMES[s] || Q_NAMES.auto;
+}
+
 export function initLook(ctx) {
   const { scene, sun, spawn, ball, ground, state } = ctx;
-  const q = new URLSearchParams(location.search).get('q');   // ?q=high or ?q=low forces a level (for tests)
+  const q = new URLSearchParams(location.search).get('q');   // ?q=high/medium/low forces a level (for tests)
   let saved = localStorage.getItem('cj_quality') || 'auto';
-  if (q === 'high' || q === 'low') saved = q;
-  let level = saved === 'low' ? 'low' : 'high';
+  if (q === 'high' || q === 'medium' || q === 'low') saved = q;
+  let level = saved === 'auto' ? 'high' : saved;
 
   // ----- warm sun glow low on the horizon -----
   {
@@ -24,7 +32,7 @@ export function initLook(ctx) {
 
   // ----- dust puff when the ball lands -----
   ball.addEventListener('collide', (e) => {
-    if (level !== 'high' || e.body !== ground) return;
+    if (level === 'low' || e.body !== ground) return;
     const v = Math.abs(e.contact.getImpactVelocityAlongNormal());
     if (v < 3) return;
     const k = Math.min(10, Math.round(v));
@@ -41,38 +49,46 @@ export function initLook(ctx) {
     }
   }
   function flash() {
-    if (!flashEl || level !== 'high') return;
+    if (!flashEl || level === 'low') return;
     flashEl.classList.remove('go'); void flashEl.offsetWidth; flashEl.classList.add('go');
   }
 
-  // ----- quality: shadows and extras off on slow phones -----
+  // ----- quality: high/medium/low, or auto which steps down only on a really slow phone -----
   function apply() {
-    const hi = level === 'high';
-    sun.castShadow = hi;
-    document.body.classList.toggle('lowfx', !hi);
+    sun.castShadow = level !== 'low';
+    document.body.classList.toggle('lowfx', level === 'low');
+    if (ctx.setQuality) ctx.setQuality(level);
     window.dispatchEvent(new Event('cjquality'));
     const b = document.getElementById('qBtn');
-    if (b) b.textContent = saved === 'auto' ? 'تلقائي' : hi ? 'عالية' : 'خفيفة';
+    if (b) b.textContent = saved === 'auto' ? Q_NAMES.auto : Q_NAMES[level];
+  }
+  const slow = { t: 0, n: 0, sum: 0, done: saved !== 'auto' };
+  function cycle() {   // auto -> high -> medium -> low -> auto
+    saved = Q_ORDER[(Q_ORDER.indexOf(saved) + 1) % Q_ORDER.length];
+    try { localStorage.setItem('cj_quality', saved); } catch (e) {}
+    level = saved === 'auto' ? 'high' : saved;
+    slow.t = 0; slow.n = 0; slow.sum = 0; slow.done = saved !== 'auto';
+    apply();
   }
   const qb = document.getElementById('qBtn');
   if (qb) qb.addEventListener('pointerdown', (e) => {
     e.preventDefault(); e.stopPropagation();
-    saved = saved === 'auto' ? 'low' : saved === 'low' ? 'high' : 'auto';
-    localStorage.setItem('cj_quality', saved);
-    level = saved === 'low' ? 'low' : 'high';
-    slow.n = 0; slow.sum = 0; slow.done = saved !== 'auto';
-    apply();
+    cycle();
   });
-  const slow = { t: 0, n: 0, sum: 0, done: saved !== 'auto' };
+  window.addEventListener('cjquality-set', cycle);   // the kid settings screen cycles the same way
   function update(dt) {
     if (slow.done) return;
     slow.t += dt;
     if (slow.t < 3) return;                   // let the game warm up
     slow.n++; slow.sum += dt;
-    if (slow.n >= 90) {                       // about 1.5 to 3 seconds of frames
-      if (slow.sum / slow.n > 0.034) { level = 'low'; apply(); }   // slower than ~30 frames per second
-      slow.done = true;
+    if (slow.n < 90) return;                  // about 1.5 to 3 seconds of frames
+    if (slow.sum / slow.n > 0.034) {          // slower than ~30 frames per second
+      if (level === 'high') {                 // step down one level and keep watching
+        level = 'medium'; slow.n = 0; slow.sum = 0; apply(); return;
+      }
+      if (level === 'medium') { level = 'low'; apply(); }
     }
+    slow.done = true;
   }
   apply();
   return { update, sparkle, flash };
