@@ -63,6 +63,9 @@
   #loading.gone { opacity:0; pointer-events:none; }
   #loading .t { font-family:'Lalezar','Cairo',sans-serif; font-size:clamp(30px,9vw,56px); color:#fff; -webkit-text-stroke:2px #1d2b3a; text-shadow:0 4px 0 #1d2b3a; }
   #loading .s { font:800 clamp(16px,4.4vw,24px) 'Cairo',sans-serif; color:#1d2b3a; }
+  /* readable colours (Ali's phone): yellow title with a dark edge, level bar as a dark pill, FPS panel moved below it */
+  .title { color:#ffd23f !important; -webkit-text-stroke:6px #10203a !important; }
+  @media (max-aspect-ratio: 1/1) { #stats { top:calc(max(8px,env(safe-area-inset-top)) + 176px) !important; } }
 </style>
 </head>
 <body>
