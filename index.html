@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#4fc3f7">
+<title>مغامرة كابتن جواد</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800&family=Lalezar&display=swap" rel="stylesheet">
+<style>
+  :root { --yellow:#ffd23f; --orange:#ff8a3d; --sky:#4fc3f7; --green:#5bd16b; --pink:#ff9ecb; --ink:#23324a; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+  html,body { margin:0; height:100%; overflow:hidden; background:#4fc3f7; font-family:'Cairo',system-ui,sans-serif; touch-action:none; }
+  canvas { display:block; width:100vw; height:100vh; }
+  #hud { position:fixed; inset:0; pointer-events:none; }
+  #top { position:absolute; top:max(8px,env(safe-area-inset-top)); left:max(10px,env(safe-area-inset-left)); right:max(10px,env(safe-area-inset-right)); display:flex; flex-direction:row; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .title { flex:1 1 auto; min-width:0; text-align:right; white-space:nowrap; font-family:'Lalezar','Cairo',sans-serif; font-size:clamp(20px,4.2vw,40px); line-height:1.15; color:#fff; -webkit-text-stroke:5px #10203a; paint-order:stroke fill; text-shadow:0 3px 0 #10203a,0 0 10px rgba(10,25,50,.7); letter-spacing:.5px; }
+  .score { flex:0 0 auto; display:flex; gap:8px; }
+  .chip { background:#fff; border:3px solid var(--ink); border-radius:999px; padding:2px 12px; font-weight:800; font-size:clamp(14px,2.6vw,22px); color:var(--ink); box-shadow:0 3px 0 var(--ink); white-space:nowrap; }
+  .chip b { color:var(--orange); }
+  .hint { position:absolute; bottom:max(16px,env(safe-area-inset-bottom)); left:150px; right:150px; text-align:center; font-weight:800; font-size:clamp(15px,2.8vw,22px); line-height:1.3; color:#fff; text-shadow:0 3px 0 var(--ink),0 0 10px rgba(0,0,0,.3); transition:opacity .4s; }
+  .btn { pointer-events:auto; position:absolute; bottom:max(14px,env(safe-area-inset-bottom)); left:max(14px,env(safe-area-inset-left)); border:3px solid var(--ink); background:var(--yellow); color:var(--ink); font:800 clamp(16px,3vw,22px) 'Cairo',sans-serif; padding:6px 20px; border-radius:20px; box-shadow:0 5px 0 var(--ink); cursor:pointer; transition:transform .12s; touch-action:manipulation; }
+  .btn:active { transform:translateY(4px) scale(.96); box-shadow:0 1px 0 var(--ink); }
+  @media (max-aspect-ratio: 1/1) {
+    #top { flex-direction:column; align-items:center; gap:6px; }
+    .title { flex:none; text-align:center; font-size:clamp(20px,7vw,40px); }
+    #stats { top:calc(max(8px,env(safe-area-inset-top)) + 112px) !important; }
+    .hint { left:16px; right:16px; bottom:calc(max(14px,env(safe-area-inset-bottom)) + 62px); }
+    .btn { left:50%; transform:translateX(-50%); }
+    .btn:active { transform:translateX(-50%) translateY(4px) scale(.96); }
+  }
+  #cfg { pointer-events:auto; position:absolute; bottom:max(14px,env(safe-area-inset-bottom)); right:max(14px,env(safe-area-inset-right)); border:3px solid var(--ink); background:#fff; color:var(--ink); font:800 clamp(14px,2.6vw,20px) 'Cairo',sans-serif; padding:6px 14px; border-radius:20px; box-shadow:0 5px 0 var(--ink); touch-action:manipulation; }
+  #panel { display:none; pointer-events:auto; position:absolute; right:max(14px,env(safe-area-inset-right)); bottom:calc(max(14px,env(safe-area-inset-bottom)) + 62px); width:min(320px,calc(100vw - 28px)); background:rgba(255,255,255,.96); border:3px solid var(--ink); border-radius:18px; box-shadow:0 6px 0 var(--ink); padding:10px 12px; color:var(--ink); font-weight:800; direction:rtl; }
+  #panel.open { display:block; }
+  #stats { display:none; position:absolute; left:max(10px,env(safe-area-inset-left)); top:calc(max(8px,env(safe-area-inset-top)) + 54px); direction:rtl; background:rgba(20,30,50,.82); color:#fff; font:800 clamp(13px,3.2vw,18px) 'Cairo',sans-serif; padding:3px 10px; border-radius:10px; z-index:5; }
+  #stats.open { display:block; }
+  #panel .row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:6px 0; font-size:clamp(14px,3.4vw,18px); }
+  #panel button { font:800 clamp(13px,3.2vw,17px) 'Cairo',sans-serif; color:var(--ink); background:#fff; border:2px solid var(--ink); border-radius:12px; padding:4px 10px; touch-action:manipulation; }
+  #panel button.on { background:var(--yellow); }
+  #panel .seg { display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end; }
+  #panel #wallN { min-width:22px; text-align:center; }
+  /* look: soft vignette, goal flash, glossy chips */
+  #vignette { position:fixed; inset:0; pointer-events:none; background:radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 55%, rgba(10,30,60,.28) 100%); z-index:4; }
+  #flash { position:fixed; inset:0; pointer-events:none; background:radial-gradient(circle at 50% 40%, rgba(255,255,255,.85), rgba(255,230,150,.35) 60%, rgba(255,255,255,0)); opacity:0; z-index:6; }
+  #flash.go { animation:flash .55s ease-out; }
+  @keyframes flash { 0% { opacity:.9; } 100% { opacity:0; } }
+  .lowfx #vignette { display:none; }
+  .chip { background:linear-gradient(#ffffff,#e8f1ff) !important; box-shadow:0 3px 0 var(--ink), inset 0 2px 0 rgba(255,255,255,.9) !important; }
+  .btn { background:linear-gradient(#ffe270,#ffc82a) !important; box-shadow:0 5px 0 var(--ink), inset 0 2px 0 rgba(255,255,255,.7) !important; }
+  .btn:active { box-shadow:0 1px 0 var(--ink), inset 0 2px 0 rgba(255,255,255,.5) !important; }
+  #cfg { background:linear-gradient(#ffffff,#e8f1ff) !important; box-shadow:0 5px 0 var(--ink), inset 0 2px 0 #fff !important; }
+  #goal.show:not(.miss) { filter:drop-shadow(0 0 18px rgba(255,210,63,.9)); }
+  #goal { position:absolute; inset:0; display:flex; align-items:flex-start; padding-top:clamp(90px,17vh,170px); justify-content:center; font-family:'Lalezar','Cairo',sans-serif; font-size:clamp(60px,16vw,150px); color:var(--yellow); -webkit-text-stroke:4px var(--ink); paint-order:stroke fill; text-shadow:0 8px 0 var(--ink); opacity:0; transform:scale(.3) rotate(-6deg); pointer-events:none; }
+  #chant { position:absolute; left:0; right:0; bottom:28%; text-align:center; font-family:'Lalezar','Cairo',sans-serif; font-size:clamp(26px,7vw,54px); color:#ffd23f; -webkit-text-stroke:5px #10203a; paint-order:stroke fill; text-shadow:0 4px 0 #10203a; opacity:0; pointer-events:none; letter-spacing:2px; }
+  #chant.go { animation:chant 2s ease-out forwards; }
+  @keyframes chant { 0% { opacity:0; transform:scale(.6); } 15% { opacity:1; transform:scale(1.15); } 30% { transform:scale(.95); } 45% { transform:scale(1.08); } 60% { transform:scale(1); opacity:1; } 100% { opacity:0; transform:scale(1.02); } }
+  #goal.show { animation:pop 1.6s cubic-bezier(.2,1.6,.4,1) forwards; }
+  @media (max-height:500px) { #goal { padding-top:56px; font-size:clamp(50px,24vh,110px); } }
+  #goal.miss { color:#fff; font-size:clamp(34px,8vw,80px); }
+  @keyframes pop { 0%{opacity:0;transform:scale(.3) rotate(-6deg)} 20%{opacity:1;transform:scale(1.15) rotate(3deg)} 35%{transform:scale(1) rotate(-2deg)} 80%{opacity:1} 100%{opacity:0;transform:scale(1.05) rotate(0)} }
+  #loading { position:fixed; inset:0; z-index:100; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:linear-gradient(#6fc7f5,#cdeeff 60%,#7dd36a); transition:opacity .35s; pointer-events:auto; }
+  #loading.gone { opacity:0; pointer-events:none; }
+  #loading .t { font-family:'Lalezar','Cairo',sans-serif; font-size:clamp(30px,9vw,56px); color:#fff; -webkit-text-stroke:2px #1d2b3a; text-shadow:0 4px 0 #1d2b3a; }
+  #loading .s { font:800 clamp(16px,4.4vw,24px) 'Cairo',sans-serif; color:#1d2b3a; }
+</style>
+</head>
+<body>
+<div id="loading"><div class="t">مغامرة كابتن جواد</div><div class="s">جاري التحميل...</div></div>
+<div id="vignette"></div>
+<div id="flash"></div>
+<div id="hud">
+  <div id="top">
+    <div class="title">مغامرة كابتن جواد</div>
+    <div class="score"><div class="chip">أهداف <b id="goals">0</b></div><div class="chip">محاولات <b id="shots">0</b></div><div class="chip">نجوم <b id="stars">0</b></div></div>
+  </div>
+  <div class="hint" id="hint">اسحب للأعلى لتسدد، واسحب بشكل قوس لتلفّ الكرة</div>
+  <div id="stats"></div>
+  <div id="chant">جواد! جواد! جواد!</div>
+  <div id="goal">جوووول!</div>
+  <button class="btn" id="reset">إعادة</button>
+  <div id="panel" class="ui">
+    <div class="row"><span>الحارس</span><span class="seg"><button data-keeper="0">إيقاف</button><button data-keeper="1">بطيء</button><button data-keeper="2">عادي</button><button data-keeper="3">سريع</button></span></div>
+    <div class="row"><span>الجدار</span><span class="seg"><button id="wallMinus">−</button><b id="wallN">3</b><button id="wallPlus">+</button></span></div>
+    <div class="row"><span>الأقماع</span><span class="seg"><button id="conesBtn">شغّال</button></span></div>
+    <div class="row"><span>التقريب</span><span class="seg"><button id="zoomOut">−</button><button id="zoomIn">+</button></span></div>
+    <div class="row"><span>الانحناء</span><span class="seg"><button id="curveMinus">−</button><b id="curveN">1.0</b><button id="curvePlus">+</button></span></div>
+    <div class="row"><span>الأرقام (FPS)</span><span class="seg"><button id="statsBtn">مطفي</button></span></div>
+    <div class="row"><span>الجودة</span><span class="seg"><button id="qBtn">تلقائي</button></span></div>
+    <div class="row"><button id="demoBtn" style="width:100%">المرحلة التجريبية (الكل)</button></div>
+  </div>
+  <button id="cfg" class="ui">⚙ الإعدادات</button>
+
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
