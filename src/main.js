@@ -1,5 +1,6 @@
 import './fonts.css';
 import './start.js';
+import { coachSay } from './coach.js';
 import { initLevels } from './levels.js';
 import { initMech } from './mech.js';
 import { initWorldLook } from './worldlook.js';
@@ -563,8 +564,10 @@ function endShot(scored) {
     look.flash();
     showMessage(star ? 'هدف الزاوية!' : 'جوووول!', false); confetti(); state.excite = 1; state.netWobble = 1;
     chant();
+    coachSay(star ? 'corner' : 'goal');
   } else {
     if (!state.saved) showMessage('حاول مرة ثانية يا بطل!', true);
+    coachSay(state.saved ? 'save' : 'miss');
   }
   if (s2.heroReact) s2.heroReact(scored);
   levels.onShot(scored, state.cross, state.last, scored && s2.bonus(state.cross));
