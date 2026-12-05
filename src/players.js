@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { buildCartoonHead, geometryWithoutHead } from './cartoonhead.js';
 import * as SU from 'three/examples/jsm/utils/SkeletonUtils.js';
 
 const SHIRT = ['spine_01', 'spine_02', 'spine_03', 'clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r'];
@@ -86,6 +87,7 @@ export async function loadPlayerAssets(base = './models/') {
     numberSpot = { pos: posL, quat: quatL, scale: 1 / (s.x || 1) };
   }
   const headIdx = bodyMesh.skeleton.bones.findIndex((b) => b.name === 'Head');
+  const noHeadGeo = geometryWithoutHead(bodyMesh.geometry, headIdx);
   const hairs = [h1, h2].map((h) => { let mesh; h.scene.traverse((o) => { if (o.isMesh) mesh = o; }); return mesh; });
   // a lighter, smoother skin for the hero (made once from the same free texture): paler olive tone, softer face (no stubble shading)
   const boyTex = (() => {
@@ -116,7 +118,7 @@ export async function loadPlayerAssets(base = './models/') {
       fringeGeo.scale(rx, 1, rz); fringeGeo.translate(cx, browY + 0.03 + H / 2, cz);
     }
   }
-  return { boyTex, fringeGeo, scene, bodyMesh, anims: anims.animations, skinTex, darkTex: bodyMesh.material.map, headInv: bodyMesh.skeleton.boneInverses[headIdx].clone(), hairs, numberSpot };
+  return { noHeadGeo, boyTex, fringeGeo, scene, bodyMesh, anims: anims.animations, skinTex, darkTex: bodyMesh.material.map, headInv: bodyMesh.skeleton.boneInverses[headIdx].clone(), hairs, numberSpot };
 }
 
 const cache = new Map();
@@ -151,13 +153,17 @@ export function createPlayer(A, kit) {
     else if (k === 'socks') o.material = kitMat('k', kit.socks, kit.socksTrim ?? kit.socks);
     else if (k === 'boots') o.material = kitMat('b', kit.boots, kit.boots, 0.5);
     else if (k === 'gloves') { if (kit.gloves) o.material = kitMat('g', kit.gloves, kit.gloves, 0.6); else o.visible = false; }
-    else if (o.geometry.attributes.position.count > 5000) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0x3a2016); o.material.map = kit.boy ? A.boyTex : kit.light ? A.skinTex : A.darkTex; if (kit.boy) o.material.emissive.set(0x2a1810); o.material.needsUpdate = true; }
+    else if (o.geometry.attributes.position.count > 5000) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0x3a2016); if (kit.cartoonHead) o.geometry = A.noHeadGeo; o.material.map = kit.boy ? A.boyTex : kit.light ? A.skinTex : A.darkTex; if (kit.boy) o.material.emissive.set(0x2a1810); o.material.needsUpdate = true; }
   });
   if (kit.browColor != null) root.traverse((o) => { if (o.name === 'Eyebrows' && o.isMesh) { o.material = o.material.clone(); o.material.color.set(kit.browColor); } });
   let head; root.traverse((o) => { if (o.isBone && o.name === 'Head') head = o; });
   if (kit.fringe && A.fringeGeo) {
     const fm = new THREE.Mesh(A.fringeGeo, new THREE.MeshStandardMaterial({ color: kit.hairColor ?? 0x111111, roughness: 0.8, side: THREE.DoubleSide }));
     fm.matrixAutoUpdate = false; fm.matrix.copy(A.headInv); fm.castShadow = false; head.add(fm);
+  }
+  if (kit.cartoonHead) {
+    root.traverse((o) => { if (/^(Eyes|Eyebrows|Eyelashes)$/.test(o.name)) o.visible = false; });
+    const ch = buildCartoonHead(kit.cartoonHead); ch.matrixAutoUpdate = false; ch.matrix.copy(A.headInv).multiply(new THREE.Matrix4().makeTranslation(0, -(kit.cartoonHead.drop ?? 0.03), 0)); head.add(ch);
   }
   if (kit.headScale) head.scale.setScalar(kit.headScale);
   if (kit.hair != null && kit.hair >= 0) {
