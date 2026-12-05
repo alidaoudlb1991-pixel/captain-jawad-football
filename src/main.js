@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { COLORS } from './colors.js';
-import { setZoom, computeShot } from './aim.js';
+import { setCurveGain, setZoom, computeShot } from './aim.js';
 import { initStep2 } from './step2.js';
 import { initLook } from './look.js';
 
@@ -642,6 +642,15 @@ function onResize() {
 window.addEventListener('resize', onResize);
 setZoom(zoom); state.zoom = zoom;
 onResize();
+// curve sensitivity (settings): 0.5 .. 2, default 1
+let curveGain = Math.min(2, Math.max(0.5, parseFloat(localStorage.getItem('cj_curve')) || 1));
+setCurveGain(curveGain);
+{
+  const out = document.getElementById('curveN'), show = () => { if (out) out.textContent = curveGain.toFixed(2).replace(/0$/, ''); };
+  show();
+  const bump = (d) => { curveGain = Math.min(2, Math.max(0.5, Math.round((curveGain + d) * 4) / 4)); setCurveGain(curveGain); localStorage.setItem('cj_curve', String(curveGain)); show(); };
+  [['curveMinus', -0.25], ['curvePlus', 0.25]].forEach(([id, d]) => { const el = document.getElementById(id); if (el) el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); bump(d); }); });
+}
 // pinch with two fingers; the swipe is cancelled so a pinch never kicks the ball
 const fingers = new Map(); let pinch = null;
 const fdist = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
