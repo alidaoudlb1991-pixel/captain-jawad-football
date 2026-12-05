@@ -1,5 +1,6 @@
 // Step 2: the goalkeeper, the defensive wall, cones and corner targets, plus a small settings panel.
 // Everything is built from simple shapes in code (no external files, no real players or clubs).
+import { BOOST } from './aim.js';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { COLORS } from './colors.js';
@@ -271,7 +272,7 @@ export function initStep2(ctx) {
     r.material.depthTest = false; r.renderOrder = 20;   // always drawn on top, so the wall never hides it
     r.position.set(x, y, -0.05); goal.add(r); lowRings.push(r);
   }
-  const bonus = (cross) => !!cross && TARGETS.some(([x, y]) => Math.hypot(cross.x - x, cross.y - y) < 0.6);
+  const bonus = (cross) => !!cross && TARGETS.some(([x, y]) => Math.hypot(cross.x - x, cross.y - y) < 0.6 + BOOST.ring);
 
   // ---------- settings panel ----------
   const stars = document.getElementById('stars');
