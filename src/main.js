@@ -27,12 +27,13 @@ const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerH
 
 // ---------- layout (meters, cartoon scale) ----------
 const GOAL_Z = -30;
-const GOAL_W = 10;
-const GOAL_H = 3.4;
-const GOAL_D = 3;
-const BALL_R = 0.5;
+const GOAL_W = 7.32;
+const GOAL_H = 2.44;
+const GOAL_D = 2;
+const BALL_R = 0.14;   // 28 cm across: a little bigger than a real ball (22 cm) so it stays visible on a phone
 const BALL_START = new THREE.Vector3(0, BALL_R, -12);
-const CAM_POS = new THREE.Vector3(0, 2.15, -3.0);
+const CAM_POS = new THREE.Vector3(0, 2.7, -0.5);   // pulled back so the shooter shows behind the ball
+const CAM_LOOK = new THREE.Vector3(0, 1.1, -24);
 
 // ---------- toon helpers ----------
 const gradientMap = (() => {
@@ -195,8 +196,8 @@ netGroup.add(netPlane(GOAL_D, GOAL_H, 12, 16, (l) => { l.rotation.y = Math.PI / 
 netGroup.add(netPlane(GOAL_W, GOAL_D, 44, 12, (l) => { l.rotation.x = Math.PI / 2; l.position.set(0, GOAL_H, -GOAL_D / 2); }));
 // target zones (small circles in the corners), just for looks in this step
 [-1, 1].forEach((s) => {
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.07, 10, 32), toon(COLORS.orange));
-  ring.position.set(s * (GOAL_W / 2 - 1.1), GOAL_H - 0.9, -0.05);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 10, 32), toon(COLORS.orange));
+  ring.position.set(s * (GOAL_W / 2 - 0.8), GOAL_H - 0.65, -0.05);
   goal.add(ring);
 });
 
@@ -337,14 +338,14 @@ function classicBallGeometry(r) {
 const ballGeo = classicBallGeometry(BALL_R);
 const ballMesh = new THREE.Mesh(ballGeo, toon(0xffffff, { vertexColors: true }));
 ballMesh.castShadow = true;
-withOutline(ballMesh, 0.035);
+withOutline(ballMesh, 0.012);
 ballMesh.castShadow = true;
 const ballHolder = new THREE.Group();
 ballHolder.add(ballMesh);
 // a small soft shine on the ball (does not spin with the ball, like a light reflection)
-const shine = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false, fog: false }));
+const shine = new THREE.Mesh(new THREE.CircleGeometry(0.031, 20), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false, fog: false }));
 shine.scale.set(1.3, 0.8, 1);
-shine.position.set(-0.17, 0.24, 0.4);
+shine.position.set(-0.05, 0.07, 0.115);
 shine.rotation.z = 0.5;
 ballHolder.add(shine);
 scene.add(ballHolder);
@@ -376,7 +377,7 @@ function staticBox(hx, hy, hz, x, y, z, mat, rotZ = 0) {
   if (rotZ) b.quaternion.setFromEuler(0, 0, rotZ);
   world.addBody(b);
 }
-const PR = 0.12;
+const PR = 0.1;
 staticBox(PR, GOAL_H / 2, PR, -GOAL_W / 2, GOAL_H / 2, GOAL_Z, matPost);
 staticBox(PR, GOAL_H / 2, PR, GOAL_W / 2, GOAL_H / 2, GOAL_Z, matPost);
 staticBox(GOAL_W / 2 + PR, PR, PR, 0, GOAL_H, GOAL_Z, matPost);
@@ -400,6 +401,7 @@ function resetBall() {
   ball.position.set(BALL_START.x, BALL_START.y, BALL_START.z);
   ball.velocity.setZero(); ball.angularVelocity.setZero();
   ball.quaternion.set(0, 0, 0, 1);
+  state.pending = null;
   state.phase = 'ready'; state.scored = false; state.excite = 0;
   hintEl.style.opacity = 1;
   trail.forEach((m) => (m.visible = false));
@@ -494,13 +496,18 @@ window.addEventListener('contextmenu', (e) => e.preventDefault());
 function kick(p) {
   const sh = computeShot(p, window.innerWidth, window.innerHeight);
   if (!sh.ok) { hintEl.style.opacity = 1; showMessage('اسحب للأعلى!', true); return; }
-  const dir = new THREE.Vector3(Math.sin(sh.yaw), 0, -Math.cos(sh.yaw)).normalize();
-  ball.velocity.set(dir.x * sh.spd * Math.cos(sh.loft), sh.spd * Math.sin(sh.loft) * 1.15 + 1.5, dir.z * sh.spd * Math.cos(sh.loft));
-  ball.angularVelocity.set(-sh.spd * 0.9, sh.spinY, 0);
-  s2.onKick(sh);
-  state.phase = 'flying'; state.shotTime = 0; state.shots++; state.squash = 1; state.cross = null; state.last = sh;
+  const launch = () => {
+    const dir = new THREE.Vector3(Math.sin(sh.yaw), 0, -Math.cos(sh.yaw)).normalize();
+    ball.velocity.set(dir.x * sh.spd * Math.cos(sh.loft), sh.spd * Math.sin(sh.loft) * 1.15 + 1.5, dir.z * sh.spd * Math.cos(sh.loft));
+    ball.angularVelocity.set(-sh.spd * 0.9, sh.spinY, 0);
+    s2.onKick(sh);
+    state.phase = 'flying'; state.shotTime = 0; state.squash = 1; state.cross = null;
+    grassBurst();
+  };
+  state.shots++; state.last = sh;
   $('shots').textContent = state.shots;
-  grassBurst();
+  const wait = s2.heroKick ? s2.heroKick() : 0;   // the shooter runs up first, the ball leaves when his foot arrives
+  if (wait > 0) { state.phase = 'kicking'; state.pending = { t: wait, fn: launch }; } else launch();
 }
 
 // ---------- main loop ----------
@@ -529,13 +536,14 @@ function physicsStep(dt) {
     w.y *= 1 - 1.5 * dt; // the spin fades, so the curve eases out
     ball.applyForce(new CANNON.Vec3(k * (w.y * v.z - w.z * v.y), k * (w.z * v.x - w.x * v.z) * 0.0, k * (w.x * v.y - w.y * v.x)));
   }
-  world.step(1 / 120, dt, 4);
+  world.step(1 / 240, dt, 8);
 }
 let acc = 0;
 function step(dt) {
   // fixed 1/60 s steps, so the ball curves and flies the same on every phone, fast or slow
   acc = Math.min(acc + dt, 0.1);
   while (acc >= 1 / 60) { acc -= 1 / 60; physicsStep(1 / 60); }
+  if (state.phase === 'kicking' && state.pending) { state.pending.t -= dt; if (state.pending.t <= 0) { const f = state.pending.fn; state.pending = null; f(); } }
   if (state.phase === 'flying') {
     state.shotTime += dt;
     const bp = ball.position;
@@ -594,7 +602,7 @@ function frame() {
   flags.forEach((f, i) => { f.rotation.y = Math.sin(state.t * 5 + i) * 0.25; });
   clouds.forEach((c, i) => { c.position.x += dt * (0.5 + (i % 3) * 0.3); if (c.position.x > 130) c.position.x = -130; });
   // camera: stays behind the ball, follows a little while it flies
-  const target = new THREE.Vector3(0, 1.45, GOAL_Z + 6);
+  const target = CAM_LOOK;
   const follow = state.phase === 'ready' ? 0 : 0.25;
   const camGoal = CAM_POS.clone().add(new THREE.Vector3(ball.position.x * 0.2 * follow * 4, 0, 0));
   camera.position.lerp(camGoal, 0.08);
@@ -625,6 +633,6 @@ function onResize() {
 window.addEventListener('resize', onResize);
 onResize();
 camera.position.copy(CAM_POS);
-camera.lookAt(0, 1.45, GOAL_Z + 6);
+camera.lookAt(CAM_LOOK);
 frame();
 window.__game = { state, camera, kick, ball };
