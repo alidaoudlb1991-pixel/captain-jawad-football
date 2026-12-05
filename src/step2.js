@@ -23,13 +23,13 @@ export function initStep2(ctx) {
 
   const add = (parent, geo, color, x = 0, y = 0, z = 0, outline = 0.03) => {
     const m = new THREE.Mesh(geo, toon(color));
-    m.position.set(x, y, z);
+    m.position.set(x, y, z); m.castShadow = true;
     if (outline) withOutline(m, outline);
     parent.add(m);
     return m;
   };
   const blob = (x, z, r) => {
-    const b = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }));
+    const b = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.1, depthWrite: false }));
     b.rotation.x = -Math.PI / 2; b.position.set(x, 0.035, z);
     scene.add(b);
     return b;
@@ -177,6 +177,7 @@ export function initStep2(ctx) {
   press(document.getElementById('wallMinus'), () => { settings.wall = Math.max(0, settings.wall - 1); apply(); });
   press(document.getElementById('wallPlus'), () => { settings.wall = Math.min(5, settings.wall + 1); apply(); });
   press(document.getElementById('conesBtn'), () => { settings.cones = !settings.cones; apply(); });
+  if (!document.getElementById('qBtn')) { /* quality button lives in index.html */ }
   press(document.getElementById('demoBtn'), () => { settings.keeper = 1; settings.wall = 3; settings.cones = true; apply(); });
   apply();
 
