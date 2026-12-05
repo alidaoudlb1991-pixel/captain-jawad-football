@@ -49,3 +49,6 @@
 
 ## Step 7 (sounds, effects, celebrations)
 - No new external assets. All sounds are synthesized in code with the Web Audio API; the cup, stars, paper pieces and fireworks are code shapes. Nothing to licence.
+
+## Step 8 (performance, PWA)
+- No new external assets. The app icons are made from Ali's own cartoon illustration of Captain Jawad (already listed above). The developer credit line "المطور: أبو جواد" (Abu Jawad, kunya only, no surname) was requested by Ali and is shown on the start screen and in the settings screen.
