@@ -60,6 +60,7 @@ export async function loadPlayerAssets(base = './models/') {
   const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
   const get = (u) => new Promise((res, rej) => L.load(base + u, res, undefined, rej));
   const [body, anims, h1, h2] = await Promise.all([get('4-14-body.glb'), get('5-15-anims.glb'), get('2-12-Hair_Buzzed.glb'), get('3-13-Hair_SimpleParted.glb')]);
+  anims.animations.forEach((a) => { a.tracks = a.tracks.filter((t) => !t.name.endsWith('.scale')); });   // so bone scale (child proportions) is not reset by the clips
   const scene = body.scene; let bodyMesh = null;
   scene.traverse((o) => { if (o.isSkinnedMesh && o.geometry.attributes.position.count > 5000) bodyMesh = o; if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; } });
   scene.updateMatrixWorld(true);
@@ -163,9 +164,9 @@ export function createPlayer(A, kit) {
   }
   if (kit.cartoonHead) {
     root.traverse((o) => { if (/^(Eyes|Eyebrows|Eyelashes)$/.test(o.name)) o.visible = false; });
-    const ch = buildCartoonHead(kit.cartoonHead); ch.matrixAutoUpdate = false; ch.matrix.copy(A.headInv).multiply(new THREE.Matrix4().makeTranslation(0, -(kit.cartoonHead.drop ?? 0.03), 0)); head.add(ch);
+    const ch = buildCartoonHead(kit.cartoonHead); ch.matrixAutoUpdate = false; ch.matrix.copy(A.headInv).multiply(new THREE.Matrix4().makeTranslation(0, -(kit.cartoonHead.drop ?? 0.045), 0)); head.add(ch);
   }
-  if (kit.headScale) head.scale.setScalar(kit.headScale);
+  if (kit.headScale) { const c = kit.child; if (c) head.scale.set(kit.headScale / c.slimX, kit.headScale, kit.headScale / c.slimZ); else head.scale.setScalar(kit.headScale); }
   if (kit.hair != null && kit.hair >= 0) {
     const h = A.hairs[kit.hair].clone(); h.material = h.material.clone(); h.material.color.set(kit.hairColor ?? 0x222222); h.castShadow = false;
     h.matrixAutoUpdate = false; h.matrix.copy(A.headInv); head.add(h);
@@ -175,7 +176,11 @@ export function createPlayer(A, kit) {
     const d = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.26), numberMat(kit.number, kit.numberColor, kit.numberOutline));
     d.position.copy(sp.pos); d.quaternion.copy(sp.quat); d.scale.setScalar(sp.scale); d.renderOrder = 3; d.castShadow = false; sb.add(d);
   }
-  if (kit.name) { const sprite = nameSprite(kit.name); sprite.position.set(0, 2.02, 0); root.add(sprite); }
+  if (kit.child) {   // child proportions: smaller overall, shorter legs and arms (head is made bigger by headScale)
+    const c = kit.child; root.scale.setScalar(c.s);
+    root.traverse((o) => { if (!o.isBone) return; if (o.name === 'spine_01') o.scale.set(c.slimX, 1, c.slimZ); if (/^(thigh_[lr])$/.test(o.name)) o.scale.set(c.legXZ, c.legs, c.legXZ); if (/^(upperarm_[lr])$/.test(o.name)) o.scale.y = c.arms; });
+  }
+  if (kit.name) { const sprite = nameSprite(kit.name); const cs = kit.child ? kit.child.s : 1; sprite.position.set(0, kit.child ? kit.child.nameY / cs : 2.02, 0); sprite.scale.multiplyScalar(1 / cs); root.add(sprite); }
   const mixer = new THREE.AnimationMixer(root); const actions = {};
   A.anims.forEach((c) => { actions[c.name] = mixer.clipAction(c); });
   const bone = (n) => { let b; root.traverse((o) => { if (o.isBone && o.name === n) b = o; }); return b; };
