@@ -1,6 +1,7 @@
 // Step 2: the goalkeeper, the defensive wall, cones and corner targets, plus a small settings panel.
 // Everything is built from simple shapes in code (no external files, no real players or clubs).
 import { BOOST } from './aim.js';
+import { shop } from './shop.js';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { COLORS } from './colors.js';
@@ -182,10 +183,21 @@ export function initStep2(ctx) {
   }
   const wantReal = () => !!real.A && !document.body.classList.contains('lowfx') && !/[?&]cartoon=1/.test(location.search);
   function startPlayer(p, anim) { const a = p.actions[anim]; a.play(); a.time = Math.random() * a.getClip().duration; }
+  // the shirt he bought in the shop: colours only, the rest of the look stays the same
+  function heroKit() {
+    const sh = shop.equipped('shirts');
+    if (!sh || sh.id === 's_sun') return HERO_KIT;
+    const hex = (c) => parseInt(c.slice(1), 16);
+    const lum = (c) => { const n = hex(c); return 0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255); };
+    const dark = lum(sh.color) < 150;
+    return Object.assign({}, HERO_KIT, { shirt: hex(sh.color), shirtTrim: hex(sh.trim), shorts: hex(sh.trim), shortsTrim: hex(sh.color), socks: hex(sh.color), socksTrim: hex(sh.trim), numberColor: dark ? '#ffffff' : '#14233f', numberOutline: dark ? '#14233f' : '#ffffff' });
+  }
+  function refreshHero() { if (!real.A || !hero.p) return; scene.remove(hero.p.root); hero.p = null; refreshReal(); }
+  shop.listeners.push(refreshHero);
   function refreshReal() {
     const on = wantReal();
     if (on && !real.keeper) { real.keeper = createPlayer(real.A, KEEPER_KIT); real.keeper.root.position.y = -1.05; real.keeper.pose = { armsUp: 0 }; kPivot.add(real.keeper.root); startPlayer(real.keeper, 'Idle_Loop'); }
-    if (on && !hero.p) { hero.p = createPlayer(real.A, HERO_KIT); hero.p.pose = { kick: null }; scene.add(hero.p.root); startPlayer(hero.p, 'Idle_Loop'); heroReset(); }
+    if (on && !hero.p) { hero.p = createPlayer(real.A, heroKit()); hero.p.pose = { kick: null }; scene.add(hero.p.root); startPlayer(hero.p, 'Idle_Loop'); heroReset(); }
     real.on = on; apply();
   }
   // the loading screen (in index.html) stays until the real players are ready, so the cartoon ones never flash first
