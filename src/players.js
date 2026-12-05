@@ -58,7 +58,7 @@ function kitMaterial(main, trim, rough = 0.85) {
 export async function loadPlayerAssets(base = './models/') {
   const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder);
   const get = (u) => new Promise((res, rej) => L.load(base + u, res, undefined, rej));
-  const [body, anims, h1, h2] = await Promise.all([get('14-body.glb'), get('15-anims.glb'), get('12-Hair_Buzzed.glb'), get('13-Hair_SimpleParted.glb')]);
+  const [body, anims, h1, h2] = await Promise.all([get('4-14-body.glb'), get('5-15-anims.glb'), get('2-12-Hair_Buzzed.glb'), get('3-13-Hair_SimpleParted.glb')]);
   const scene = body.scene; let bodyMesh = null;
   scene.traverse((o) => { if (o.isSkinnedMesh && o.geometry.attributes.position.count > 5000) bodyMesh = o; if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; o.frustumCulled = false; } });
   scene.updateMatrixWorld(true);
@@ -69,8 +69,8 @@ export async function loadPlayerAssets(base = './models/') {
   const boots = makeShell(bodyMesh, BOOTS, { push: 0.014, mask: () => 0 }, 'boots');
   const gloves = makeShell(bodyMesh, HANDS, { push: 0.011, mask: () => 0 }, 'gloves');
   [shirt, shorts, socks, boots, gloves].forEach((m) => parent.add(m));
-  const skinImg = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = base + '11-skin_light.jpg'; });
-  const skinTex = new THREE.TextureLoader().load(base + '11-skin_light.jpg'); skinTex.flipY = false; skinTex.colorSpace = THREE.SRGBColorSpace; skinTex.anisotropy = 4;
+  const skinImg = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = base + '1-11-skin_light.jpg'; });
+  const skinTex = new THREE.TextureLoader().load(base + '1-11-skin_light.jpg'); skinTex.flipY = false; skinTex.colorSpace = THREE.SRGBColorSpace; skinTex.anisotropy = 4;
   // where the shirt number goes: the upper back, found from the real body shape (model faces +Z, so the back is -Z)
   let numberSpot = null;
   {
