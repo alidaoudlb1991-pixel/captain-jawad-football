@@ -147,12 +147,16 @@ export function initStep2(ctx) {
     if (on && !hero.p) { hero.p = createPlayer(real.A, HERO_KIT); hero.p.pose = { kick: null }; scene.add(hero.p.root); startPlayer(hero.p, 'Idle_Loop'); heroReset(); }
     real.on = on; apply();
   }
+  // the loading screen (in index.html) stays until the real players are ready, so the cartoon ones never flash first
+  const hideLoading = () => { const el = document.getElementById('loading'); if (el) { el.classList.add('gone'); setTimeout(() => el.remove(), 600); } };
   let loadingReal = false;
   function ensureReal() {
-    if (real.A) return refreshReal();
-    if (loadingReal || document.body.classList.contains('lowfx') || /[?&]cartoon=1/.test(location.search)) return;
+    if (real.A) { refreshReal(); return hideLoading(); }
+    if (loadingReal) return;
+    if (document.body.classList.contains('lowfx') || /[?&]cartoon=1/.test(location.search)) return hideLoading();
     loadingReal = true;
-    loadPlayerAssets(import.meta.env.BASE_URL + 'models/').then((A) => { real.A = A; refreshReal(); }).catch((e) => { loadingReal = false; console.warn('players not loaded, using simple ones', e); });
+    const guard = setTimeout(hideLoading, 15000);   // slow network: show the cartoon players instead of waiting forever
+    loadPlayerAssets(import.meta.env.BASE_URL + 'models/').then((A) => { real.A = A; refreshReal(); clearTimeout(guard); hideLoading(); }).catch((e) => { loadingReal = false; clearTimeout(guard); console.warn('players not loaded, using simple ones', e); hideLoading(); });
   }
   window.addEventListener('cjquality', ensureReal);
   ensureReal();
