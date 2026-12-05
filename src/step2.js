@@ -19,7 +19,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export function initStep2(ctx) {
   const { scene, world, ball, state, toon, withOutline, matBall, goal, GOAL_W, GOAL_H, endShot } = ctx;
-  const settings = Object.assign({ keeper: 1, wall: 3, cones: false }, JSON.parse(localStorage.getItem('cj_settings') || '{}'));
+  const settings = Object.assign({ keeper: 1, wall: 3, cones: false, stats: false }, JSON.parse(localStorage.getItem('cj_settings') || '{}'));
   if (settings.v !== 3) { settings.v = 3; settings.cones = false; }   // cones are off by default now (training only)
   const save = () => localStorage.setItem('cj_settings', JSON.stringify(settings));
 
@@ -148,7 +148,7 @@ export function initStep2(ctx) {
     real.on = on; apply();
   }
   // the loading screen (in index.html) stays until the real players are ready, so the cartoon ones never flash first
-  const hideLoading = () => { const el = document.getElementById('loading'); if (el) { el.classList.add('gone'); setTimeout(() => el.remove(), 600); } };
+  const hideLoading = () => { if (window.__perf && window.__perf.loadMs == null) window.__perf.loadMs = performance.now(); const el = document.getElementById('loading'); if (el) { el.classList.add('gone'); setTimeout(() => el.remove(), 600); } };
   let loadingReal = false;
   function ensureReal() {
     if (real.A) { refreshReal(); return hideLoading(); }
@@ -228,6 +228,7 @@ export function initStep2(ctx) {
   const lowRings = [];
   for (const [x, y] of TARGETS.slice(2)) {
     const r = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 10, 32), toon(COLORS.orange));
+    r.material.depthTest = false; r.renderOrder = 20;   // always drawn on top, so the wall never hides it
     r.position.set(x, y, -0.05); goal.add(r); lowRings.push(r);
   }
   const bonus = (cross) => !!cross && TARGETS.some(([x, y]) => Math.hypot(cross.x - x, cross.y - y) < 0.6);
@@ -243,6 +244,9 @@ export function initStep2(ctx) {
     document.getElementById('wallN').textContent = settings.wall;
     document.getElementById('conesBtn').textContent = settings.cones ? 'شغّال' : 'مطفي';
     document.getElementById('conesBtn').classList.toggle('on', settings.cones);
+    document.getElementById('stats').classList.toggle('open', !!settings.stats);
+    document.getElementById('statsBtn').textContent = settings.stats ? 'شغّال' : 'مطفي';
+    document.getElementById('statsBtn').classList.toggle('on', !!settings.stats);
     save();
   }
   const press = (el, fn) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
@@ -253,7 +257,8 @@ export function initStep2(ctx) {
   press(document.getElementById('wallPlus'), () => { settings.wall = Math.min(5, settings.wall + 1); apply(); });
   press(document.getElementById('conesBtn'), () => { settings.cones = !settings.cones; apply(); });
   if (!document.getElementById('qBtn')) { /* quality button lives in index.html */ }
-  press(document.getElementById('demoBtn'), () => { settings.keeper = 1; settings.wall = 3; settings.cones = true; apply(); });
+  press(document.getElementById('demoBtn'), () => { settings.keeper = 1; settings.wall = 3; settings.cones = true; settings.stats = true; apply(); });
+  press(document.getElementById('statsBtn'), () => { settings.stats = !settings.stats; apply(); });
   apply();
 
   // ---------- per-step behavior ----------
