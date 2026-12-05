@@ -19,7 +19,8 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export function initStep2(ctx) {
   const { scene, world, ball, state, toon, withOutline, matBall, goal, GOAL_W, GOAL_H, endShot } = ctx;
-  const settings = Object.assign({ keeper: 1, wall: 3, cones: true }, JSON.parse(localStorage.getItem('cj_settings') || '{}'));
+  const settings = Object.assign({ keeper: 1, wall: 3, cones: false }, JSON.parse(localStorage.getItem('cj_settings') || '{}'));
+  if (settings.v !== 3) { settings.v = 3; settings.cones = false; }   // cones are off by default now (training only)
   const save = () => localStorage.setItem('cj_settings', JSON.stringify(settings));
 
   const add = (parent, geo, color, x = 0, y = 0, z = 0, outline = 0.03) => {
@@ -185,7 +186,7 @@ export function initStep2(ctx) {
     add(g, new THREE.ConeGeometry(0.3, 0.7, 18), COLORS.orange, 0, 0.35, 0, 0.03);
     add(g, new THREE.CylinderGeometry(0.2, 0.22, 0.12, 18), 0xffffff, 0, 0.3, 0, 0).scale.set(1, 1, 1);
     add(g, new THREE.BoxGeometry(0.62, 0.05, 0.62), COLORS.orange, 0, 0.025, 0, 0.02);
-    g.scale.setScalar(0.5);   // a training cone is about 35 cm
+    g.scale.setScalar(0.8);   // a training cone, a bit larger so it is easy to see
     return g;
   }
   function buildObstacles() {
@@ -212,8 +213,8 @@ export function initStep2(ctx) {
       for (const [x, z] of [[-1.7, -14.5], [1.7, -14.5], [-3.2, -18], [3.2, -18]]) {
         const c = makeCone(); c.position.set(x, 0, z); obstacles.add(c);
         const b = new CANNON.Body({ mass: 0, material: matObs });
-        b.addShape(new CANNON.Box(new CANNON.Vec3(0.15, 0.18, 0.15)));
-        b.position.set(x, 0.18, z); addObs(b);
+        b.addShape(new CANNON.Box(new CANNON.Vec3(0.24, 0.28, 0.24)));
+        b.position.set(x, 0.28, z); addObs(b);
       }
     }
   }
