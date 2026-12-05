@@ -37,6 +37,7 @@ css.textContent = `
 @media (min-aspect-ratio:1/1){#lv-bar{top:calc(max(8px,env(safe-area-inset-top)) + 46px)}}
 #lv-menu{position:fixed;z-index:9;display:none;left:max(14px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 62px)}
 @media (min-aspect-ratio:1/1){#lv-menu{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 62px)}}
+@media (max-aspect-ratio:1/1){body.lvl .hint{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 122px) !important}}
 #lv-end{background:rgba(16,32,58,.72);display:flex;align-items:center;justify-content:center}
 #lv-end .box{background:#fff;border:4px solid #23324a;border-radius:26px;padding:16px 18px;width:min(86vw,380px);text-align:center;box-shadow:0 6px 0 #23324a}
 #lv-end h3{margin:0;font:400 clamp(28px,8vw,40px) 'Lalezar','Cairo',sans-serif}
@@ -76,8 +77,8 @@ function renderMap() {
   mapEl.querySelector('#lv-free').addEventListener('click', free);
   const c = mapEl.querySelector('.lv-n.cur'); if (c) mapEl.scrollTop = Math.max(0, c.parentElement.parentElement.offsetTop - 80);
 }
-function showMap() { run = null; cur = null; barEl.style.display = 'none'; menuBtn.style.display = 'none'; endEl.classList.add('hide'); renderMap(); mapEl.classList.remove('hide'); }
-function free() { run = null; cur = null; mapEl.classList.add('hide'); barEl.style.display = 'none'; menuBtn.style.display = 'block'; hooks.configure(null); }
+function showMap() { run = null; cur = null; barEl.style.display = 'none'; menuBtn.style.display = 'none'; document.body.classList.remove('lvl'); endEl.classList.add('hide'); renderMap(); mapEl.classList.remove('hide'); }
+function free() { run = null; cur = null; mapEl.classList.add('hide'); barEl.style.display = 'none'; menuBtn.style.display = 'block'; document.body.classList.add('lvl'); hooks.configure(null, null); }
 
 function bar() {
   if (!cur) return;
@@ -87,8 +88,8 @@ function bar() {
 function start(id) {
   cur = DATA.levels.find((l) => l.id === id); sv.cur = id; persist();
   run = { shots: 0, goals: 0, streak: 0, extra: false, over: false };
-  mapEl.classList.add('hide'); endEl.classList.add('hide'); barEl.style.display = 'block'; menuBtn.style.display = 'block';
-  hooks.configure({ keeper: cur.keeper, wall: cur.wall, cones: !!cur.cones }); hooks.restart(); bar();
+  mapEl.classList.add('hide'); endEl.classList.add('hide'); barEl.style.display = 'block'; menuBtn.style.display = 'block'; document.body.classList.add('lvl');
+  hooks.configure({ keeper: cur.keeper, wall: cur.wall, cones: !!cur.cones }, cur.mech); hooks.restart(); bar();
 }
 function finish(won) {
   run.over = true;
@@ -122,7 +123,7 @@ export function initLevels(h) {
     onShot(scored, cross, shot, corner) {
       if (!cur || !run || run.over) return;
       run.shots++;
-      let ok = scored;
+      let ok = scored && hooks.allows(scored, shot);
       const curved = !!shot && Math.abs(shot.curve || 0) > 0.35;
       if (ok && cur.side && cross) ok = cur.side === 'right' ? cross.x > 0.3 : cross.x < -0.3;
       if (ok && cur.corner && !corner) ok = false;
