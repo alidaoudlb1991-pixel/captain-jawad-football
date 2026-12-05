@@ -414,12 +414,12 @@ const PR = 0.1;
 staticBox(PR, GOAL_H / 2, PR, -GOAL_W / 2, GOAL_H / 2, GOAL_Z, matPost);
 staticBox(PR, GOAL_H / 2, PR, GOAL_W / 2, GOAL_H / 2, GOAL_Z, matPost);
 staticBox(GOAL_W / 2 + PR, PR, PR, 0, GOAL_H, GOAL_Z, matPost);
-ball.addEventListener('collide', (e) => { if (e.body && e.body.material === matPost && state.phase === 'flying') sfx('post'); });
 staticBox(GOAL_W / 2, GOAL_H / 2 + 1, 0.2, 0, GOAL_H / 2, GOAL_Z - GOAL_D, matNet);                // back net
 staticBox(0.2, GOAL_H / 2 + 1, GOAL_D / 2, -GOAL_W / 2, GOAL_H / 2, GOAL_Z - GOAL_D / 2, matNet);  // left net
 staticBox(0.2, GOAL_H / 2 + 1, GOAL_D / 2, GOAL_W / 2, GOAL_H / 2, GOAL_Z - GOAL_D / 2, matNet);   // right net
 staticBox(GOAL_W / 2, 0.2, GOAL_D / 2, 0, GOAL_H + 0.1, GOAL_Z - GOAL_D / 2, matNet);              // roof net
 const ball = new CANNON.Body({ mass: 0.45, material: matBall, shape: new CANNON.Sphere(BALL_R), linearDamping: 0.06, angularDamping: 0.05 });
+ball.addEventListener('collide', (e) => { if (e.body && e.body.material === matPost && state.phase === 'flying') sfx('post'); });
 world.addBody(ball);
 
 // ---------- game state ----------
@@ -478,8 +478,18 @@ function spawn(pos, vel, color, life, grav = -9, size = 1) {
 function grassBurst() {
   for (let i = 0; i < 14; i++) spawn(new THREE.Vector3(ball.position.x, 0.1, ball.position.z), new THREE.Vector3((Math.random() - 0.5) * 4, 2 + Math.random() * 3, (Math.random() - 0.7) * 4), i % 3 ? COLORS.grassLight : 0x2f8f3a, 0.8);
 }
-function confetti() {
-  for (let i = 0; i < 70; i++) {
+const starGeo = (() => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.22 : 0.5, a = Math.PI / 2 + i * Math.PI / 5; i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } s.closePath(); return new THREE.ShapeGeometry(s); })();
+const starMat = new THREE.MeshBasicMaterial({ color: 0xffd23f, side: THREE.DoubleSide });
+function starBurst(n) {   // gold stars fly up from the goal and fall slowly
+  for (let i = 0; i < n; i++) {
+    const m = new THREE.Mesh(starGeo, starMat); const size = 1.1 + Math.random() * 0.9;
+    m.position.set(GOAL_W * (Math.random() - 0.5), GOAL_H * 0.6, GOAL_Z + 0.5); m.scale.setScalar(size); scene.add(m);
+    particles.push({ m, vel: new THREE.Vector3((Math.random() - 0.5) * 6, 4 + Math.random() * 4, 1 + Math.random() * 3), life: 2.2, max: 2.2, size, grav: -4, spin: new THREE.Vector3(0, 3 + Math.random() * 5, 0) });
+  }
+}
+function confetti(big) {
+  if (big) starBurst(26);
+  for (let i = 0; i < (big ? 150 : 100); i++) {
     const p = new THREE.Vector3(GOAL_W * (Math.random() - 0.5), GOAL_H + 2 + Math.random() * 3, GOAL_Z + 2 + Math.random() * 4);
     spawn(p, new THREE.Vector3((Math.random() - 0.5) * 5, Math.random() * 3, (Math.random() - 0.2) * 4), COLORS.confetti[i % COLORS.confetti.length], 2.6, -3, 0.6 + Math.random() * 1.1);
   }
@@ -572,7 +582,7 @@ function endShot(scored) {
     state.goals++; $('goals').textContent = state.goals;
     const star = s2.bonus(state.cross); if (star) { s2.addStar(); look.sparkle(state.cross); }
     look.flash();
-    showMessage(star ? 'هدف الزاوية!' : 'جوووول!', false); confetti(); state.excite = 1; state.netWobble = 1;
+    showMessage(star ? 'هدف الزاوية!' : 'جوووول!', false); confetti(!!star); state.excite = 1; state.netWobble = 1.6; if (star) state.slowT = 1.9;
     chant(); sfx('goal');
     coachSay(star ? 'corner' : 'goal');
   } else {
@@ -616,7 +626,10 @@ function step(dt) {
 const perf = (window.__perf = { fps: 0, min: 0, loadMs: null, acc: 0, n: 0, lo: 999, last: 0 });
 function frame() {
   const rawDt = clock.getDelta();
-  const dt = Math.min(rawDt, 0.05);
+  // slow motion for a corner goal: the world runs at 30 percent speed for about 2 seconds, then eases back
+  state.slowT = Math.max(0, (state.slowT || 0) - rawDt);
+  state.slow = state.slow == null ? 1 : state.slow; state.slow += ((state.slowT > 0 ? 0.3 : 1) - state.slow) * Math.min(1, rawDt * 8);
+  const dt = Math.min(rawDt, 0.05) * state.slow;
   if (rawDt > 0) { perf.acc += rawDt; perf.n++; if (1 / rawDt < perf.lo) perf.lo = 1 / rawDt;
     if (perf.acc >= 1) { perf.fps = perf.n / perf.acc; perf.min = perf.lo; perf.acc = 0; perf.n = 0; perf.lo = 999; const el = document.getElementById('stats');
       if (el && el.classList.contains('open')) el.textContent = 'FPS ' + Math.round(perf.fps) + ' (أقل ' + Math.round(perf.min) + ')  |  تحميل ' + (perf.loadMs == null ? '...' : (perf.loadMs / 1000).toFixed(1) + ' ث'); } }
@@ -657,7 +670,7 @@ function frame() {
   }
   // net wobble when a goal goes in
   state.netWobble = Math.max(0, state.netWobble - dt * 1.2);
-  backNet.position.z = -GOAL_D - Math.sin(state.t * 22) * state.netWobble * 0.5;
+  backNet.position.z = -GOAL_D - Math.sin(state.t * 22) * state.netWobble * 0.45;
   // crowd and flags
   state.excite = Math.max(0, state.excite - dt * 0.3);
   updateCrowd(state.t, state.excite);
@@ -740,4 +753,4 @@ window.addEventListener('wheel', (e) => { if (isBtn(e)) return; setZoomLevel(zoo
 camera.position.copy(CAM_POS);
 camera.lookAt(CAM_LOOK);
 frame();
-window.__game = { state, camera, kick, ball, renderer };
+window.__game = { state, camera, kick, ball, renderer, endShot };
