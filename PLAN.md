@@ -248,3 +248,14 @@ Toon Shading بتدرج 3 إلى 4 درجات (Gradient Map) مع حدود سو�
 - Quality switch in settings (auto / low / high). Auto drops to low if the phone is slow. URL ?q=low or ?q=high forces it.
 - Rollback: git tag step2-stable is the Step 2 version.
 - Code: src/look.js is new.
+
+## Players round: realistic players, sizes, shooter (done, waiting for Ali's check)
+- Realistic-stylized players (free CC0 bodies). Kit is built in code on the body: loose shirt with sleeve trim, shorts, socks, boots, keeper gloves, hair. No numbers, no logos, no real names.
+- The wall (3 players), the keeper and a new shooter (red kit) use the same rig. Wall hops with arms up when the ball is kicked. Keeper dives with arms up.
+- Shooter stands beside and behind the ball, runs up and kicks (the ball leaves when his foot arrives, about 0.4 s). The run-up and the leg swing are made in code. Free kick or dive animations do not exist in the free packs.
+- Real sizes: players 1.75 m, ball 28 cm across (a real ball is 22 cm; a bit bigger so it stays visible on a phone), goal 7.32 m x 2.44 m, cones about 35 cm, wall 9.5 m from the ball. The keeper and the wall hit-boxes were resized to match. The ball physics runs in smaller steps so a fast small ball cannot pass through a post.
+- Camera pulled back and a bit higher so the shooter shows in the lower foreground.
+- Aim: the ball goes where the finger ends. The mapping is now computed from the real camera, so it stays right if the camera changes (tested: right 8, 22, 30 land exactly on the predicted spot).
+- Cartoon players stay as the fallback: quality "low", ?q=low, ?cartoon=1, or if the models do not load. Models are about 5 MB and load once. Real phone speed is not measured yet.
+- Rollback: git tag round1-stable is the version before this round; step2-stable is the Step 2 version.
+- Code: src/players.js is new (kit, hair, poses). Models are in public/models.
