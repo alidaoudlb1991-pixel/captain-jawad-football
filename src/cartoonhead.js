@@ -30,7 +30,7 @@ export function buildCartoonHead(opts = {}) {
   }
   fg.computeVertexNormals(); add(fg, skinMat, 0, 0, 0);
   // neck stub so there is no gap under the chin
-  add(new THREE.CylinderGeometry(0.053, 0.058, 0.1, 20), std(0xcfa27a, 0.85, { emissive: 0x4a2e1c }), 0, 1.6, 0.0);
+  add(new THREE.CylinderGeometry(0.046, 0.05, 0.1, 20), std(0xcfa27a, 0.85, { emissive: 0x4a2e1c }), 0, 1.6, 0.0);
 
   // ears
   for (const s of [-1, 1]) {
