@@ -36,7 +36,7 @@
 - [ ] الخطوة 4: نظام المراحل
 - [ ] الخطوة 5: العملات والمتجر والترقيات
 - [x] الخطوة 6: الواجهة العربية وتجربة الطفل (تنتظر فحص علي)
-- [ ] الخطوة 7: المؤثرات والاحتفالات
+- [x] الخطوة 7: المؤثرات والاحتفالات (تنتظر فحص علي)
 - [ ] الخطوة 8: الأداء والتجربة النهائية
 
 ## سجل التنفيذ
@@ -350,6 +350,15 @@ Toon Shading بتدرج 3 إلى 4 درجات (Gradient Map) مع حدود سو�
 - Chunk B: src/coach.js: coach bubble after every shot (goal, corner goal, keeper save, miss), kind wording only. Drag hint (finger circle on a dotted curve) until the first drag, saved as cj_tut.
 - Chunk C: src/settings.js: settings screen with sound and music switches (saved in cj_audio, they only store the choice, real sounds come in Step 7), "show me how to shoot" (shows the hint again), "reset progress" with two confirmations (second one has a 4 second wait; clears cj_levels, cj_shop, cj_tut), and "advanced options" which opens the old developer panel.
 - Not tested on a real phone. The old text hint under the field is kept.
+
+## Step 7: sounds, effects and celebrations (built in chunks A, B, C, waiting for Ali's check)
+- Rollback tag: step7-before.
+- Chunk A: src/sound.js: every sound is made in code with the browser audio engine (no sound files): kick, whistle, post hit, keeper save, goal (net swish, crowd, name chant, short jingle), plus a background music loop. Both honor the switches in settings.js (cj_audio). The name chant also shows as big words (index.html #chant).
+- Ali found the first music annoying: softened to sine waves, less than half volume, slower steps (0.45 s). Still a guess, waiting for his word.
+- Chunk B: corner-goal effects in main.js: 26 gold stars plus ~150 paper pieces, a light net shake, and slow motion (30 percent speed for about 2 seconds). Values are estimates.
+- Fix: the chant text sat behind the coach bubble; moved up to bottom:42% so both show.
+- Chunk C: winning level 30 (the final) plays the big celebration: the hero turns to the camera and lifts a gold cup (built from code shapes), fireworks and confetti for about 8 seconds, a banner "مبروك يا جواد، أنت بطل العالم! 🏆" under the level bar, then the champion card with the same message. src/levels.js delays the card 9 s for the final only.
+- Not tested on a real phone; sound volume is an estimate.
 
 ## Planned: hero portrait on profile screens (waiting for Ali's go, not built)
 - Ali sent a cartoon illustration of a boy footballer (red kit, number 10, thumbs up). It is the hero's portrait/avatar on the player card, at the power meter, in the skill details screen and in the clothing-change screen (and other hero-profile screens). It is an illustration, not a photo, so it can live in the public repo. It is only a portrait: the 3D hero is unchanged. If no portrait is available, a default avatar shows.
