@@ -59,7 +59,8 @@ export function initMech({ scene, ball, state, s2, GOAL_Z, say }) {
     if (mode === 'smallgoal') setWins([{ w: 2.2, cx: () => Math.sin(t * 0.9) * 2.4 }]);
     if (mode === 'twogoals') setWins([{ w: 1.7, cx: () => -2.3 }, { w: 1.7, cx: () => 2.3 }]);
     if (mode === 'rain') { rain.style.display = 'block'; ball.linearDamping = 0.02; }
-    mate.visible = mode === 'pass'; passed = false; pass = null;
+    const realMate = s2.setMate ? s2.setMate(mode === 'pass') : false;
+    mate.visible = mode === 'pass' && !realMate; passed = false; pass = null;
     if (mode === 'longshot') { note.textContent = 'اضرب الكرة بقوة!'; note.style.display = 'block'; }
     newShot(); setNote();
   }
