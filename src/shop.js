@@ -50,9 +50,10 @@ export const shop = {
   owned: (id) => sv.owned.includes(id),
   equipped: (kind) => ALL.find((i) => i.id === sv.eq[kind]) || null,
   buy(id) { const it = ALL.find((i) => i.id === id); if (!it || sv.owned.includes(id) || sv.coins < it.price) return false; sv.coins -= it.price; sv.owned.push(id); persist(); return true; },
-  equip(kind, id) { if (!sv.owned.includes(id)) return; sv.eq[kind] = sv.eq[kind] === id && kind === 'boots' ? null : id; persist(); applyBoost(); },
+  equip(kind, id) { if (!sv.owned.includes(id)) return; sv.eq[kind] = sv.eq[kind] === id && kind === 'boots' ? null : id; persist(); applyBoost(); fire(); },
   listeners: [],
 };
+const fire = () => shop.listeners.forEach((f) => { try { f(); } catch (e) { /* ignore */ } });
 
 const css = document.createElement('style');
 css.textContent = `
@@ -116,4 +117,9 @@ export function openSkills(cb, stars) {
   root.classList.remove('hide'); root.scrollTop = 0;
 }
 applyBoost();
+export function openPage(html, cb) {
+  root.innerHTML = html + `<button class="sh-back" id="sh-back">رجوع للخريطة</button>`;
+  root.querySelector('#sh-back').addEventListener('click', () => { root.classList.add('hide'); if (cb) cb(); });
+  root.classList.remove('hide'); root.scrollTop = 0;
+}
 export function openShop(cb) { onClose = cb; render(); root.classList.remove('hide'); root.scrollTop = 0; }
