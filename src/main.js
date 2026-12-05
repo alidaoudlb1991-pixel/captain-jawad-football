@@ -6,7 +6,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { COLORS } from './colors.js';
-import { computeShot } from './aim.js';
+import { setZoom, computeShot } from './aim.js';
 import { initStep2 } from './step2.js';
 import { initLook } from './look.js';
 
@@ -469,7 +469,7 @@ function drawSwipe() {
 }
 const isBtn = (e) => e.target && e.target.closest && e.target.closest('.btn, .ui');
 window.addEventListener('pointerdown', (e) => {
-  if (isBtn(e) || state.phase !== 'ready' || pts) return;
+  if (isBtn(e) || state.phase !== 'ready' || pts || fingers.size > 1 || pinch) return;
   activeId = e.pointerId;
   pts = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
   hintEl.style.opacity = 0;
@@ -620,18 +620,50 @@ composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window
 composer.addPass(new OutputPass());
 const smaa = new SMAAPass(window.innerWidth * DPR, window.innerHeight * DPR);
 composer.addPass(smaa);
+// ---------- zoom (pinch, mouse wheel, + / - in settings). It only changes the field of view; aim.js reads the same zoom ----------
+const ZOOM_MIN = 0.7, ZOOM_MAX = 1.8;
+let zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, parseFloat(localStorage.getItem('cj_zoom')) || 1));
+function setZoomLevel(z, keep) {
+  zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z)); setZoom(zoom); state.zoom = zoom;
+  if (!keep) localStorage.setItem('cj_zoom', String(zoom));
+  onResize();
+}
 function onResize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h); composer.setSize(w, h);
   smaa.setSize(w * DPR, h * DPR);
   camera.aspect = w / h;
   // wide on landscape, a bit wider on portrait so the goal always fits
-  camera.fov = w / h < 1 ? 75 : 55;
+  const baseFov = w / h < 1 ? 75 : 55;
+  camera.fov = 2 * Math.atan(Math.tan(baseFov * Math.PI / 360) / zoom) * 180 / Math.PI;   // zoom = narrower view
   camera.updateProjectionMatrix();
   sizeTrail();
 }
 window.addEventListener('resize', onResize);
+setZoom(zoom); state.zoom = zoom;
 onResize();
+// pinch with two fingers; the swipe is cancelled so a pinch never kicks the ball
+const fingers = new Map(); let pinch = null;
+const fdist = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+window.addEventListener('pointerdown', (e) => {
+  if (isBtn(e) || e.pointerType === 'mouse') return;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (fingers.size === 2) { pinch = { d0: Math.max(30, fdist()), z0: zoom }; pts = null; activeId = null; clearTrail(); }
+}, true);
+window.addEventListener('pointermove', (e) => {
+  if (!fingers.has(e.pointerId)) return;
+  fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && fingers.size === 2) setZoomLevel(pinch.z0 * fdist() / pinch.d0, true);
+}, true);
+const fingerUp = (e) => { if (!fingers.has(e.pointerId)) return; fingers.delete(e.pointerId); if (fingers.size < 2 && pinch) { pinch = null; localStorage.setItem('cj_zoom', String(zoom)); } };
+window.addEventListener('pointerup', fingerUp, true);
+window.addEventListener('pointercancel', fingerUp, true);
+window.addEventListener('wheel', (e) => { if (isBtn(e)) return; setZoomLevel(zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08)); }, { passive: true });
+[['zoomIn', 1.15], ['zoomOut', 1 / 1.15]].forEach(([id, f]) => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); setZoomLevel(zoom * f); });
+});
+
 camera.position.copy(CAM_POS);
 camera.lookAt(CAM_LOOK);
 frame();
