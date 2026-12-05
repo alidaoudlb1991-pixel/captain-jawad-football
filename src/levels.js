@@ -1,7 +1,7 @@
 // Step 4: the level system. Data in levels.json. This file only talks to the game through a few hooks (see main.js).
 import DATA from './levels.json';
 import { portraitHTML } from './portrait.js';
-import { shop, openShop } from './shop.js';
+import { shop, openShop, openSkills, titleFor } from './shop.js';
 
 const KEY = 'cj_levels';
 const load = () => { try { return Object.assign({ v: 1, stars: {}, cur: 1 }, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return { v: 1, stars: {}, cur: 1 }; } };
@@ -60,7 +60,7 @@ let hooks = null, cur = null, run = null;
 function nodePos(i) { const xs = [16, 38, 62, 84, 62]; return [xs[i] ?? 50, 0]; }
 function renderMap() {
   const pts = [[84, 70], [66, 36], [44, 66], [24, 30], [12, 68]];   // the road starts on the right (Arabic reads right to left)
-  let h = `<h1>خريطة كابتن جواد</h1><div class="cj-card">${portraitHTML(68)}<div><b>كابتن جواد</b><span>المستوى ${AR(sv.cur)} · النجوم ${AR(total())} من ${AR(DATA.levels.length * 3)}</span><span style="display:block;color:#23324a"><i class="cn"></i> ${AR(shop.coins())}</span></div><button class="lv-btn" id="lv-shop" style="margin-inline-start:auto">المتجر</button></div>`;
+  let h = `<h1>خريطة كابتن جواد</h1><div class="cj-card">${portraitHTML(68)}<div><b>كابتن جواد</b><span style="display:block;color:#23324a">${titleFor(total())}</span><span>المستوى ${AR(sv.cur)} · النجوم ${AR(total())} من ${AR(DATA.levels.length * 3)}</span><span style="display:block;color:#23324a"><i class="cn"></i> ${AR(shop.coins())}</span></div><div style="margin-inline-start:auto;display:flex;flex-direction:column;gap:6px"><button class="lv-btn" id="lv-shop">المتجر</button><button class="lv-btn" id="lv-skills">المهارات</button></div></div>`;
   const worlds = DATA.worlds.map((w) => w.id).reverse();
   for (const wid of worlds) {
     const w = DATA.worlds[wid - 1], open = worldOpen(wid), lv = DATA.levels.filter((l) => l.world === wid);
@@ -78,6 +78,7 @@ function renderMap() {
   mapEl.querySelectorAll('.lv-n:not(.off)').forEach((b) => b.addEventListener('click', () => start(+b.dataset.l)));
   mapEl.querySelector('#lv-free').addEventListener('click', free);
   mapEl.querySelector('#lv-shop').addEventListener('click', () => openShop(renderMap));
+  mapEl.querySelector('#lv-skills').addEventListener('click', () => openSkills(renderMap, total()));
   const c = mapEl.querySelector('.lv-n.cur'); if (c) mapEl.scrollTop = Math.max(0, c.parentElement.parentElement.offsetTop - 80);
 }
 function showMap() { run = null; cur = null; barEl.style.display = 'none'; menuBtn.style.display = 'none'; document.body.classList.remove('lvl'); endEl.classList.add('hide'); renderMap(); mapEl.classList.remove('hide'); }
