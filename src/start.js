@@ -14,7 +14,6 @@ css.textContent = `
 @keyframes stbo{to{transform:translateY(-22px) rotate(40deg)}}
 /* bigger, more colourful buttons */
 .btn{padding:10px 28px !important;font-size:clamp(18px,3.6vw,26px) !important;background:linear-gradient(#ffb066,#ff8a3d) !important;border-radius:24px !important;min-height:48px}
-#cfg{padding:10px 18px !important;font-size:clamp(16px,3vw,22px) !important;background:linear-gradient(#bfe9ff,#6fc7f5) !important;border-radius:24px !important;min-height:48px}
 .lv-btn{min-height:46px;padding:9px 20px !important;font-size:clamp(16px,4.4vw,22px) !important}
 `;
 document.head.appendChild(css);
