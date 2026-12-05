@@ -259,6 +259,7 @@ export function initStep2(ctx) {
 
   // ---------- settings panel ----------
   const stars = document.getElementById('stars');
+  let transient = false;
   function apply() {
     if (settings.keeper > 0 && !keeperIn) { world.addBody(kBody); keeperIn = true; }
     if (settings.keeper === 0 && keeperIn) { world.removeBody(kBody); keeperIn = false; }
@@ -271,7 +272,7 @@ export function initStep2(ctx) {
     document.getElementById('stats').classList.toggle('open', !!settings.stats);
     document.getElementById('statsBtn').textContent = settings.stats ? 'شغّال' : 'مطفي';
     document.getElementById('statsBtn').classList.toggle('on', !!settings.stats);
-    save();
+    if (!transient) save();
   }
   const press = (el, fn) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); fn(); });
   const panel = document.getElementById('panel');
@@ -347,5 +348,6 @@ export function initStep2(ctx) {
   }
   function onReset() { state.saved = false; k.dive = null; heroReset(); }
   function addStar() { state.stars = (state.stars || 0) + 1; if (stars) stars.textContent = state.stars; }
-  return { fixed, update, onKick, onReset, bonus, addStar, heroKick, heroReact, hero };
+  const configure = (c) => { transient = !!c; if (c) Object.assign(settings, c); else Object.assign(settings, JSON.parse(localStorage.getItem('cj_settings') || '{}')); apply(); transient = false; };
+  return { configure, fixed, update, onKick, onReset, bonus, addStar, heroKick, heroReact, hero };
 }
