@@ -46,3 +46,6 @@
 
 ## Step 6 (Arabic UI)
 - Fonts: Cairo (Mohamed Gaber) and Lalezar (Borna Izadpanah), SIL Open Font License 1.1, from the @fontsource npm packages, embedded in src/fonts.css. Nothing else new; the start screen, coach and settings are code.
+
+## Step 7 (sounds, effects, celebrations)
+- No new external assets. All sounds are synthesized in code with the Web Audio API; the cup, stars, paper pieces and fireworks are code shapes. Nothing to licence.
