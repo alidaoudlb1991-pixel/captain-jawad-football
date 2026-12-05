@@ -89,7 +89,7 @@ function start(id) {
   cur = DATA.levels.find((l) => l.id === id); sv.cur = id; persist();
   run = { shots: 0, goals: 0, streak: 0, extra: false, over: false };
   mapEl.classList.add('hide'); endEl.classList.add('hide'); barEl.style.display = 'block'; menuBtn.style.display = 'block'; document.body.classList.add('lvl');
-  hooks.configure({ keeper: cur.keeper, wall: cur.wall, cones: !!cur.cones }, cur.mech); hooks.restart(); bar();
+  hooks.configure({ keeper: cur.keeper, wall: cur.wall, cones: !!cur.cones }, cur.mech, cur.world); hooks.restart(); bar();
 }
 function finish(won) {
   run.over = true;
@@ -114,6 +114,7 @@ function finish(won) {
   }, 1500);
 }
 
+window.__lv = DATA.levels;
 export function initLevels(h) {
   hooks = h;
   menuBtn.addEventListener('click', showMap);
