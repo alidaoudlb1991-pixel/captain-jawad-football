@@ -3,16 +3,17 @@
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { COLORS } from './colors.js';
+import { loadPlayerAssets, createPlayer, applyPose } from './players.js';
 
 const KEEPER_Z = -29.3;
 const WALL_Z = -21.5;
-const WALL_X = -1.5;   // the wall covers the left side, like a real free kick, so the keeper stays visible
+const WALL_X = -1.2;   // the wall covers the left side, like a real free kick, so the keeper stays visible
 const LEVELS = [
   // 0 = no keeper. Slow to fast: how long he waits, how fast he dives, how wrong his guess can be.
   { name: 'إيقاف' },
-  { name: 'بطيء', sway: 0.6, amp: 1.5, delay: 0.55, speed: 4.2, err: 2.4 },
-  { name: 'عادي', sway: 0.95, amp: 2.2, delay: 0.35, speed: 6.5, err: 1.3 },
-  { name: 'سريع', sway: 1.5, amp: 2.8, delay: 0.18, speed: 10, err: 0.55 },
+  { name: 'بطيء', sway: 0.6, amp: 1.1, delay: 0.55, speed: 3.1, err: 1.75 },
+  { name: 'عادي', sway: 0.95, amp: 1.6, delay: 0.35, speed: 4.8, err: 0.95 },
+  { name: 'سريع', sway: 1.5, amp: 2.0, delay: 0.18, speed: 7.3, err: 0.4 },
 ];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -73,14 +74,15 @@ export function initStep2(ctx) {
     };
     K.armL = mk(-1); K.armR = mk(1);
   }
-  keeper.position.set(0, 1.05, KEEPER_Z);
+  keeper.position.set(0, 1.05, KEEPER_Z); keeper.scale.setScalar(0.85);
   scene.add(keeper);
   const keeperBlob = blob(0, KEEPER_Z, 0.9);
   const kBody = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: matKeeper });
-  kBody.addShape(new CANNON.Box(new CANNON.Vec3(0.6, 1.05, 0.4)));
-  kBody.addShape(new CANNON.Sphere(0.42), new CANNON.Vec3(0, 1.0, 0));
-  kBody.addShape(new CANNON.Sphere(0.34), new CANNON.Vec3(1.0, 0.55, 0));
-  kBody.addShape(new CANNON.Sphere(0.34), new CANNON.Vec3(-1.0, 0.55, 0));
+  // sized for a 1.75 m keeper: feet are 1.05 below the body centre, head top 0.7 above
+  kBody.addShape(new CANNON.Box(new CANNON.Vec3(0.42, 0.88, 0.3)), new CANNON.Vec3(0, -0.17, 0));
+  kBody.addShape(new CANNON.Sphere(0.3), new CANNON.Vec3(0, 0.5, 0));
+  kBody.addShape(new CANNON.Sphere(0.3), new CANNON.Vec3(0.8, 0.2, 0));
+  kBody.addShape(new CANNON.Sphere(0.3), new CANNON.Vec3(-0.8, 0.2, 0));
   kBody.position.set(0, 1.05, KEEPER_Z);
   let keeperIn = false;
 
@@ -92,6 +94,67 @@ export function initStep2(ctx) {
       ctx.showMessage('الحارس صدّها!', true);
     }
   });
+
+  // ---------- realistic players (loaded later; the simple cartoon ones stay as the fallback) ----------
+  const real = { A: null, on: false, wall: [], keeper: null, hop: 0 };
+  const kPivot = new THREE.Group(); kPivot.position.set(0, 1.05, KEEPER_Z); kPivot.visible = false; scene.add(kPivot);
+  const KEEPER_KIT = { shirt: 0xff5fa2, shirtTrim: 0xffd23f, shorts: 0x2a2a2a, shortsTrim: 0xffd23f, socks: 0xff5fa2, socksTrim: 0xffd23f, boots: 0xffd23f, gloves: 0xffd23f, light: true, hair: 0, hairColor: 0x3a2412 };
+  const WALL_KITS = [
+    { shirt: 0x2f9be8, shirtTrim: 0xffffff, shorts: 0x14233f, shortsTrim: 0xffffff, socks: 0x2f9be8, socksTrim: 0xffffff, boots: 0x111111, hair: 0, hairColor: 0x1a1008 },
+    { shirt: 0x2f9be8, shirtTrim: 0xffffff, shorts: 0x14233f, shortsTrim: 0xffffff, socks: 0x2f9be8, socksTrim: 0xffffff, boots: 0x111111, hair: 1, hairColor: 0x6b4423, light: true },
+    { shirt: 0x2f9be8, shirtTrim: 0xffffff, shorts: 0x14233f, shortsTrim: 0xffffff, socks: 0x2f9be8, socksTrim: 0xffffff, boots: 0x111111, hair: 1, hairColor: 0x111111 },
+    { shirt: 0x2f9be8, shirtTrim: 0xffffff, shorts: 0x14233f, shortsTrim: 0xffffff, socks: 0x2f9be8, socksTrim: 0xffffff, boots: 0x111111, hair: 0, hairColor: 0x3a2412, light: true },
+    { shirt: 0x2f9be8, shirtTrim: 0xffffff, shorts: 0x14233f, shortsTrim: 0xffffff, socks: 0x2f9be8, socksTrim: 0xffffff, boots: 0x111111, hair: 1, hairColor: 0x222222 },
+  ];
+  const HERO_KIT = { shirt: 0xd62828, shirtTrim: 0xffffff, shorts: 0x14233f, shortsTrim: 0xffffff, socks: 0xd62828, socksTrim: 0xffffff, boots: 0x111111, light: true, hair: 1, hairColor: 0x2a1708 };
+  const HERO_START = [-1.5, -9.7], HERO_PLANT = [-0.42, -11.55];   // where he waits, and where his planted foot lands beside the ball
+  const hero = { p: null, t: -1 };
+  const HERO_CONTACT = 0.42, HERO_END = 1.5;
+  function heroReset() {
+    if (!hero.p) return; hero.t = -1;
+    hero.p.root.position.set(HERO_START[0], 0, HERO_START[1]); hero.p.root.rotation.y = Math.PI - 0.15;
+    hero.p.actions.Jog_Fwd_Loop.stop(); hero.p.actions.Idle_Loop.play(); hero.p.pose = { kick: null };
+  }
+  function heroKick() {
+    if (!real.on || !hero.p || !hero.p.root.visible) return 0;
+    hero.t = 0; hero.p.actions.Idle_Loop.stop(); hero.p.actions.Jog_Fwd_Loop.reset().play();
+    return HERO_CONTACT;
+  }
+  function heroUpdate(dt) {
+    const h = hero.p; if (!h) return;
+    h.root.visible = real.on;
+    if (hero.t >= 0) {
+      hero.t += dt; const t = hero.t;
+      const f = Math.min(1, t / (HERO_CONTACT - 0.06)), e = f * f * (3 - 2 * f);
+      h.root.position.x = HERO_START[0] + (HERO_PLANT[0] - HERO_START[0]) * e;
+      h.root.position.z = HERO_START[1] + (HERO_PLANT[1] - HERO_START[1]) * e;
+      h.root.rotation.y = Math.PI - 0.15 * (1 - e);
+      // leg: runs, swings back just before contact, then through the ball
+      let k = null;
+      if (t > HERO_CONTACT - 0.2) k = t < HERO_CONTACT - 0.06 ? -((t - (HERO_CONTACT - 0.2)) / 0.14) : t < HERO_CONTACT + 0.12 ? -1 + 2 * ((t - (HERO_CONTACT - 0.06)) / 0.18) : Math.max(0, 1 - (t - HERO_CONTACT - 0.12) / 0.5);
+      h.pose.kick = k;
+      if (t > HERO_CONTACT + 0.15 && h.actions.Jog_Fwd_Loop.isRunning()) { h.actions.Jog_Fwd_Loop.stop(); h.actions.Idle_Loop.play(); }
+      if (t > HERO_END) h.pose.kick = null;
+    }
+    h.mixer.update(dt); applyPose(h, h.pose);
+  }
+  const wantReal = () => !!real.A && !document.body.classList.contains('lowfx') && !/[?&]cartoon=1/.test(location.search);
+  function startPlayer(p, anim) { const a = p.actions[anim]; a.play(); a.time = Math.random() * a.getClip().duration; }
+  function refreshReal() {
+    const on = wantReal();
+    if (on && !real.keeper) { real.keeper = createPlayer(real.A, KEEPER_KIT); real.keeper.root.position.y = -1.05; real.keeper.pose = { armsUp: 0 }; kPivot.add(real.keeper.root); startPlayer(real.keeper, 'Idle_Loop'); }
+    if (on && !hero.p) { hero.p = createPlayer(real.A, HERO_KIT); hero.p.pose = { kick: null }; scene.add(hero.p.root); startPlayer(hero.p, 'Idle_Loop'); heroReset(); }
+    real.on = on; apply();
+  }
+  let loadingReal = false;
+  function ensureReal() {
+    if (real.A) return refreshReal();
+    if (loadingReal || document.body.classList.contains('lowfx') || /[?&]cartoon=1/.test(location.search)) return;
+    loadingReal = true;
+    loadPlayerAssets(import.meta.env.BASE_URL + 'models/').then((A) => { real.A = A; refreshReal(); }).catch((e) => { loadingReal = false; console.warn('players not loaded, using simple ones', e); });
+  }
+  window.addEventListener('cjquality', ensureReal);
+  ensureReal();
 
   // ---------- wall, cones, targets ----------
   const obstacles = new THREE.Group(); scene.add(obstacles);
@@ -122,47 +185,54 @@ export function initStep2(ctx) {
     add(g, new THREE.ConeGeometry(0.3, 0.7, 18), COLORS.orange, 0, 0.35, 0, 0.03);
     add(g, new THREE.CylinderGeometry(0.2, 0.22, 0.12, 18), 0xffffff, 0, 0.3, 0, 0).scale.set(1, 1, 1);
     add(g, new THREE.BoxGeometry(0.62, 0.05, 0.62), COLORS.orange, 0, 0.025, 0, 0.02);
+    g.scale.setScalar(0.5);   // a training cone is about 35 cm
     return g;
   }
   function buildObstacles() {
     clearObstacles();
+    real.wall = [];
     const n = settings.wall;
     const jerseys = [COLORS.sky, COLORS.green, COLORS.sky, COLORS.green, COLORS.sky];
     for (let i = 0; i < n; i++) {
-      const x = WALL_X + (i - (n - 1) / 2) * 0.76;
-      const p = makePlayer(jerseys[i % 5]);
-      p.position.set(x, 0, WALL_Z); obstacles.add(p);
+      const x = WALL_X + (i - (n - 1) / 2) * 0.62;
+      if (real.on) {
+        const rp = createPlayer(real.A, WALL_KITS[i % 5]); rp.root.position.set(x, 0, WALL_Z); rp.pose = { armsUp: 0 }; startPlayer(rp, 'Idle_Loop');
+        obstacles.add(rp.root); real.wall.push(rp);
+      } else {
+        const p = makePlayer(jerseys[i % 5]); p.scale.setScalar(0.9);
+        p.position.set(x, 0, WALL_Z); obstacles.add(p);
+      }
       blobs.push(blob(x, WALL_Z, 0.5));
       const b = new CANNON.Body({ mass: 0, material: matObs });
-      b.addShape(new CANNON.Box(new CANNON.Vec3(0.34, 0.95, 0.28)));
-      b.position.set(x, 0.95, WALL_Z);
+      b.addShape(new CANNON.Box(new CANNON.Vec3(0.28, 0.9, 0.22)));
+      b.position.set(x, 0.9, WALL_Z);
       addObs(b);
     }
     if (settings.cones) {
       for (const [x, z] of [[-1.7, -14.5], [1.7, -14.5], [-3.2, -18], [3.2, -18]]) {
         const c = makeCone(); c.position.set(x, 0, z); obstacles.add(c);
         const b = new CANNON.Body({ mass: 0, material: matObs });
-        b.addShape(new CANNON.Box(new CANNON.Vec3(0.3, 0.35, 0.3)));
-        b.position.set(x, 0.35, z); addObs(b);
+        b.addShape(new CANNON.Box(new CANNON.Vec3(0.15, 0.18, 0.15)));
+        b.position.set(x, 0.18, z); addObs(b);
       }
     }
   }
 
   // corner targets: the two orange rings already hanging in the top corners, plus two low ones
-  const TARGETS = [[-(GOAL_W / 2 - 1.1), GOAL_H - 0.9], [GOAL_W / 2 - 1.1, GOAL_H - 0.9], [-(GOAL_W / 2 - 1.1), 0.75], [GOAL_W / 2 - 1.1, 0.75]];
+  const TARGETS = [[-(GOAL_W / 2 - 0.8), GOAL_H - 0.65], [GOAL_W / 2 - 0.8, GOAL_H - 0.65], [-(GOAL_W / 2 - 0.8), 0.55], [GOAL_W / 2 - 0.8, 0.55]];
   const lowRings = [];
   for (const [x, y] of TARGETS.slice(2)) {
-    const r = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.07, 10, 32), toon(COLORS.orange));
+    const r = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 10, 32), toon(COLORS.orange));
     r.position.set(x, y, -0.05); goal.add(r); lowRings.push(r);
   }
-  const bonus = (cross) => !!cross && TARGETS.some(([x, y]) => Math.hypot(cross.x - x, cross.y - y) < 0.8);
+  const bonus = (cross) => !!cross && TARGETS.some(([x, y]) => Math.hypot(cross.x - x, cross.y - y) < 0.6);
 
   // ---------- settings panel ----------
   const stars = document.getElementById('stars');
   function apply() {
     if (settings.keeper > 0 && !keeperIn) { world.addBody(kBody); keeperIn = true; }
     if (settings.keeper === 0 && keeperIn) { world.removeBody(kBody); keeperIn = false; }
-    keeper.visible = keeperBlob.visible = settings.keeper > 0;
+    keeper.visible = settings.keeper > 0 && !real.on; kPivot.visible = settings.keeper > 0 && real.on; keeperBlob.visible = settings.keeper > 0;
     buildObstacles();
     document.querySelectorAll('[data-keeper]').forEach((b) => b.classList.toggle('on', +b.dataset.keeper === settings.keeper));
     document.getElementById('wallN').textContent = settings.wall;
@@ -215,8 +285,9 @@ export function initStep2(ctx) {
     state.saved = false;
     const L = LEVELS[settings.keeper];
     if (!L || !L.sway) return;
-    const guess = clamp(sh.target + (Math.random() * 2 - 1) * L.err, -4.3, 4.3);
+    const guess = clamp(sh.target + (Math.random() * 2 - 1) * L.err, -3.1, 3.1);
     k.dive = { t: 0, x0: k.x, toX: guess, jump: sh.loft > 0.14 };
+    real.hop = 0.0001;
   }
   function update(dt) {
     keeper.position.set(k.x, k.y, KEEPER_Z);
@@ -228,9 +299,19 @@ export function initStep2(ctx) {
     k.joy = Math.max(0, k.joy - dt * 1.5);
     K.head.position.y = 0.98 + Math.sin(k.joy * Math.PI) * 0.15;
     keeperBlob.position.x = k.x; keeperBlob.scale.setScalar(clamp(1 - (k.y - 1.05) * 0.4, 0.5, 1));
+    if (real.on) {
+      kPivot.position.set(k.x, k.y, KEEPER_Z); kPivot.rotation.z = k.tilt;
+      const up = clamp((k.arms - 0.55) / 0.8, 0, 1), joy = Math.sin(k.joy * Math.PI);
+      real.keeper.pose.armsUp = Math.max(up, joy, 0.12 + Math.sin(k.t * 3) * 0.05);
+      real.keeper.mixer.update(dt); applyPose(real.keeper, real.keeper.pose);
+      if (real.hop > 0) { real.hop += dt; if (real.hop > 0.9) real.hop = 0; }
+      const hp = real.hop > 0 ? Math.sin(Math.PI * Math.min(1, (real.hop - 0.15) / 0.6)) : 0;
+      for (const w of real.wall) { w.root.position.y = Math.max(0, hp) * 0.45; w.pose.armsUp = Math.max(0, hp) * 0.75; w.mixer.update(dt); applyPose(w, w.pose); }
+    }
+    heroUpdate(dt);
     lowRings.forEach((r, i) => r.scale.setScalar(1 + Math.sin(k.t * 3 + i) * 0.04));
   }
-  function onReset() { state.saved = false; k.dive = null; }
+  function onReset() { state.saved = false; k.dive = null; heroReset(); }
   function addStar() { state.stars = (state.stars || 0) + 1; if (stars) stars.textContent = state.stars; }
-  return { fixed, update, onKick, onReset, bonus, addStar };
+  return { fixed, update, onKick, onReset, bonus, addStar, heroKick };
 }
