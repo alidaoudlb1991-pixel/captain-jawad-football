@@ -403,7 +403,7 @@ function resetBall() {
   ball.quaternion.set(0, 0, 0, 1);
   state.pending = null;
   state.phase = 'ready'; state.scored = false; state.excite = 0;
-  hintEl.style.opacity = 1;
+  hintEl.style.opacity = state.hintDone ? 0 : 1;   // the hint only shows until the first real shot
   trail.forEach((m) => (m.visible = false));
 }
 resetBall();
@@ -497,6 +497,7 @@ function kick(p) {
   const sh = computeShot(p, window.innerWidth, window.innerHeight);
   if (!sh.ok) { hintEl.style.opacity = 1; showMessage('اسحب للأعلى!', true); return; }
   const launch = () => {
+    state.hintDone = true; hintEl.style.opacity = 0;
     const dir = new THREE.Vector3(Math.sin(sh.yaw), 0, -Math.cos(sh.yaw)).normalize();
     ball.velocity.set(dir.x * sh.spd * Math.cos(sh.loft), sh.spd * Math.sin(sh.loft) * 1.15 + 1.5, dir.z * sh.spd * Math.cos(sh.loft));
     ball.angularVelocity.set(-sh.spd * 0.9, sh.spinY, 0);
@@ -556,8 +557,13 @@ function step(dt) {
     if (bp.z > -2) endShot(false);
   }
 }
+const perf = (window.__perf = { fps: 0, min: 0, loadMs: null, acc: 0, n: 0, lo: 999, last: 0 });
 function frame() {
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const rawDt = clock.getDelta();
+  const dt = Math.min(rawDt, 0.05);
+  if (rawDt > 0) { perf.acc += rawDt; perf.n++; if (1 / rawDt < perf.lo) perf.lo = 1 / rawDt;
+    if (perf.acc >= 1) { perf.fps = perf.n / perf.acc; perf.min = perf.lo; perf.acc = 0; perf.n = 0; perf.lo = 999; const el = document.getElementById('stats');
+      if (el && el.classList.contains('open')) el.textContent = 'FPS ' + Math.round(perf.fps) + ' (أقل ' + Math.round(perf.min) + ')  |  تحميل ' + (perf.loadMs == null ? '...' : (perf.loadMs / 1000).toFixed(1) + ' ث'); } }
   state.t += dt;
   step(dt);
   s2.update(dt); look.update(dt);
