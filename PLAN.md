@@ -292,3 +292,8 @@ Toon Shading بتدرج 3 إلى 4 درجات (Gradient Map) مع حدود سو�
 - Hero look revised: lighter olive skin tone (made in code from the same free texture, softer face), thick black eyebrows, short black hair with a straight fringe across the forehead, a slightly bigger head. No mole. Same Quaternius rig, Sun Stars kit and number 10. The face shape is only roughly like him, because the free body model has one adult-style face.
 - No photo and no surname are stored in the repo.
 - Rollback: git tag hero-v1 is the version before this round.
+
+## Round 8: custom cartoon head for the hero
+- The hero now has a cartoon head built in code (src/cartoonhead.js): round face, ears, nose, mouth, thin brown-black brows, brown eyes, light olive skin, short black hair as a round bowl with a straight fringe. It is made of simple shapes and colors only. No photo and no image of anyone is used anywhere in the repo.
+- The original model head triangles are removed for the hero only. The other players keep the free Quaternius head.
+- Repo was recreated clean (new history) before this round. Model files now have number prefixes (1-11-skin_light.jpg to 5-15-anims.glb). Rollback: git tag hero-clean.
