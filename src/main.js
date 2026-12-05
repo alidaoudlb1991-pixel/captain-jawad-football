@@ -2,6 +2,7 @@ import './fonts.css';
 import './start.js';
 import { coachSay } from './coach.js';
 import './settings.js';
+import { sfx } from './sound.js';
 import { initLevels } from './levels.js';
 import { initMech } from './mech.js';
 import { initWorldLook } from './worldlook.js';
@@ -413,6 +414,7 @@ const PR = 0.1;
 staticBox(PR, GOAL_H / 2, PR, -GOAL_W / 2, GOAL_H / 2, GOAL_Z, matPost);
 staticBox(PR, GOAL_H / 2, PR, GOAL_W / 2, GOAL_H / 2, GOAL_Z, matPost);
 staticBox(GOAL_W / 2 + PR, PR, PR, 0, GOAL_H, GOAL_Z, matPost);
+ball.addEventListener('collide', (e) => { if (e.body && e.body.material === matPost && state.phase === 'flying') sfx('post'); });
 staticBox(GOAL_W / 2, GOAL_H / 2 + 1, 0.2, 0, GOAL_H / 2, GOAL_Z - GOAL_D, matNet);                // back net
 staticBox(0.2, GOAL_H / 2 + 1, GOAL_D / 2, -GOAL_W / 2, GOAL_H / 2, GOAL_Z - GOAL_D / 2, matNet);  // left net
 staticBox(0.2, GOAL_H / 2 + 1, GOAL_D / 2, GOAL_W / 2, GOAL_H / 2, GOAL_Z - GOAL_D / 2, matNet);   // right net
@@ -445,7 +447,7 @@ s2 = initStep2({ scene, world, ball, state, toon, withOutline, matBall, goal, GO
 window.__s2 = s2;
 const setWorldLook = initWorldLook({ skyU, hemi: hemiLight, sun, scene, pitch, crowd });
 const mech = initMech({ scene, ball, state, s2, GOAL_Z, say: showMessage });
-const levels = initLevels({ allows: (sc, sh) => mech.allows(sc, sh), configure: (c, m, w) => { s2.configure(c); mech.set(m); setWorldLook(w || 0); }, restart: () => { state.goals = 0; state.shots = 0; $('goals').textContent = 0; $('shots').textContent = 0; resetBall(); } });
+const levels = initLevels({ allows: (sc, sh) => mech.allows(sc, sh), configure: (c, m, w) => { s2.configure(c); mech.set(m); setWorldLook(w || 0); }, restart: () => { sfx('whistle'); state.goals = 0; state.shots = 0; $('goals').textContent = 0; $('shots').textContent = 0; resetBall(); } });
 window.__levels = levels;
 const doReset = () => { goalEl.className = ''; resetBall(); };
 const resetBtn = $('reset');
@@ -543,6 +545,7 @@ function kick(p) {
     ball.velocity.set(dir.x * sh.spd * Math.cos(sh.loft), sh.spd * Math.sin(sh.loft) * 1.15 + 1.5, dir.z * sh.spd * Math.cos(sh.loft));
     ball.angularVelocity.set(-sh.spd * 0.9, sh.spinY, 0);
     s2.onKick(sh);
+    sfx('kick');
     state.phase = 'flying'; state.shotTime = 0; state.squash = 1; state.cross = null;
     grassBurst();
   };
@@ -570,11 +573,12 @@ function endShot(scored) {
     const star = s2.bonus(state.cross); if (star) { s2.addStar(); look.sparkle(state.cross); }
     look.flash();
     showMessage(star ? 'هدف الزاوية!' : 'جوووول!', false); confetti(); state.excite = 1; state.netWobble = 1;
-    chant();
+    chant(); sfx('goal');
     coachSay(star ? 'corner' : 'goal');
   } else {
     if (!state.saved) showMessage('حاول مرة ثانية يا بطل!', true);
     coachSay(state.saved ? 'save' : 'miss');
+    if (state.saved) sfx('save');
   }
   if (s2.heroReact) s2.heroReact(scored);
   levels.onShot(scored, state.cross, state.last, scored && s2.bonus(state.cross));
