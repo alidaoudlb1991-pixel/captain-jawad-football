@@ -1,4 +1,5 @@
 import { initLevels } from './levels.js';
+import { initMech } from './mech.js';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -412,7 +413,8 @@ look = initLook({ scene, sun, spawn, ball, ground, state, gradientMap, GOAL_Z })
 
 s2 = initStep2({ scene, world, ball, state, toon, withOutline, matBall, goal, GOAL_W, GOAL_H, endShot, showMessage });
 window.__s2 = s2;
-const levels = initLevels({ configure: (c) => s2.configure(c), restart: () => { state.goals = 0; state.shots = 0; $('goals').textContent = 0; $('shots').textContent = 0; resetBall(); } });
+const mech = initMech({ scene, ball, state, s2, GOAL_Z, say: showMessage });
+const levels = initLevels({ allows: (sc, sh) => mech.allows(sc, sh), configure: (c, m) => { s2.configure(c); mech.set(m); }, restart: () => { state.goals = 0; state.shots = 0; $('goals').textContent = 0; $('shots').textContent = 0; resetBall(); } });
 window.__levels = levels;
 const doReset = () => { goalEl.className = ''; resetBall(); };
 const resetBtn = $('reset');
@@ -545,7 +547,7 @@ function endShot(scored) {
   resetTimer = setTimeout(() => { goalEl.className = ''; resetBall(); }, scored ? 2600 : 1800);
 }
 function physicsStep(dt) {
-  s2.fixed(dt);
+  s2.fixed(dt); mech.fixed(dt);
   if (state.phase === 'flying' || state.phase === 'done') {
     // Magnus effect: a sideways push from the spin, which makes the curve
     const w = ball.angularVelocity, v = ball.velocity;
