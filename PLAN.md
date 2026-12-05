@@ -331,6 +331,19 @@ Toon Shading بتدرج 3 إلى 4 درجات (Gradient Map) مع حدود سو�
 - Not built: the hero portrait / level card (waiting for Ali).
 - Layout fixes: yellow title, dark level bar, FPS panel moved down, hint lifted above the map button.
 
+## Round 13: portrait card
+- Cartoon illustration from Ali, face crop 192 px, embedded in src/portrait.js. Shown on the map card, level-end screen, shop and skills screens. Listed in CREDITS.md.
+
+## Step 5: coins, shop, upgrades (built in chunks A, B, C, waiting for Ali's check)
+- Rollback tag: step5-before.
+- Coins: 10 (1 star), 20 total (2 stars), 40 total (3 stars), given once per new star; a repeat win gives 2.
+- src/shop.js: shop with boots (lightning 60, falcon 60, hurricane 60), shirts (sun free, 5 colours at 30), balls (classic free, gold 50, fire 80, glow 80, ice 60). Saved in localStorage cj_shop. Play coins only. Prices are estimates of balance.
+- Boots: lightning = stronger shot, falcon = wider "pull a near-post shot inside" and bigger corner rings, hurricane = curve x1.4. (BOOST in aim.js.)
+- Skills screen (3 bars + title). Titles by stars: 0, 5, 12, 20, 30, 45 (estimates).
+- Shirt colours are applied to the 3D hero; balls change tint and trail colour.
+- Cabinet: one cup per finished world, 5 medals (first goal, 50 goals, 10 curved goals, 30 stars, 3 stars in a level).
+- Not built: power meter on the portrait screens beyond the skills screen; outfit screen is the shop shirts tab.
+
 ## Planned: hero portrait on profile screens (waiting for Ali's go, not built)
 - Ali sent a cartoon illustration of a boy footballer (red kit, number 10, thumbs up). It is the hero's portrait/avatar on the player card, at the power meter, in the skill details screen and in the clothing-change screen (and other hero-profile screens). It is an illustration, not a photo, so it can live in the public repo. It is only a portrait: the 3D hero is unchanged. If no portrait is available, a default avatar shows.
 - Rules kept: first name only, no surname. The image is not in the repo yet: it is added when this is built. Its source and licence must be listed in CREDITS.md then (Ali supplied it; the image file shows a red kit, so the portrait may show a different kit than the 3D Sun Stars kit, to be decided with Ali).
