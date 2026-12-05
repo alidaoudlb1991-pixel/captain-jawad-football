@@ -15,7 +15,7 @@ const LEVELS = [
   { name: 'إيقاف' },
   { name: 'بطيء', sway: 0.6, amp: 1.1, delay: 0.55, speed: 3.1, err: 1.75 },
   { name: 'عادي', sway: 0.95, amp: 1.6, delay: 0.35, speed: 4.8, err: 0.95 },
-  { name: 'سريع', sway: 1.5, amp: 2.0, delay: 0.18, speed: 7.3, err: 0.4 },
+  { name: 'سريع', sway: 1.4, amp: 2.0, delay: 0.27, speed: 6.2, err: 0.65 },
 ];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -114,7 +114,14 @@ export function initStep2(ctx) {
   });
 
   // ---------- realistic players (loaded later; the simple cartoon ones stay as the fallback) ----------
-  const real = { A: null, on: false, wall: [], keeper: null, hop: 0 };
+  const real = { A: null, on: false, wall: [], keeper: null, hop: 0, mate: null };
+  const MATE_KIT = { shirt: 0x2fa8ff, shirtTrim: 0xffffff, shorts: 0x14233f, shortsTrim: 0xffffff, socks: 0x2fa8ff, socksTrim: 0xffffff, boots: 0x111111, hair: 1, hairColor: 0x2a1a0e, light: true };
+  // level 19: the teammate is a real player model. Returns true when it is used (the simple figure in mech.js is the fallback).
+  function setMate(on) {
+    if (!real.A || !real.on) { if (real.mate) real.mate.root.visible = false; return false; }
+    if (!real.mate) { real.mate = createPlayer(real.A, MATE_KIT); real.mate.pose = { armsUp: 0 }; real.mate.root.position.set(3.6, 0, -16); real.mate.root.rotation.y = Math.atan2(-3.6, 4); scene.add(real.mate.root); startPlayer(real.mate, 'Idle_Loop'); }
+    real.mate.root.visible = !!on; return !!on;
+  }
   const kPivot = new THREE.Group(); kPivot.position.set(0, 1.05, KEEPER_Z); kPivot.visible = false; scene.add(kPivot);
   const KEEPER_KIT = { shirt: 0xff5fa2, shirtTrim: 0xffd23f, shorts: 0x2a2a2a, shortsTrim: 0xffd23f, socks: 0xff5fa2, socksTrim: 0xffd23f, boots: 0xffd23f, gloves: 0xffd23f, light: true, hair: 0, hairColor: 0x3a2412 };
   const WALL_KITS = [
@@ -372,11 +379,12 @@ export function initStep2(ctx) {
       const hp = real.hop > 0 ? Math.sin(Math.PI * Math.min(1, (real.hop - 0.15) / 0.6)) : 0;
       for (const w of real.wall) { w.root.position.y = Math.max(0, hp) * 0.45; w.pose.armsUp = Math.max(0, hp) * 0.75; w.mixer.update(dt); applyPose(w, w.pose); }
     }
+    if (real.on && real.mate && real.mate.root.visible) { real.mate.mixer.update(dt); applyPose(real.mate, real.mate.pose); }
     heroUpdate(dt);
     lowRings.forEach((r, i) => r.scale.setScalar(1 + Math.sin(k.t * 3 + i) * 0.04));
   }
   function onReset() { state.saved = false; k.dive = null; heroReset(); }
   function addStar() { state.stars = (state.stars || 0) + 1; if (stars) stars.textContent = state.stars; }
   const configure = (c) => { transient = !!c; if (c) Object.assign(settings, c); else Object.assign(settings, JSON.parse(localStorage.getItem('cj_settings') || '{}')); apply(); transient = false; };
-  return { keeperSize, wallMove, configure, fixed, update, onKick, onReset, bonus, addStar, heroKick, heroReact, hero };
+  return { keeperSize, wallMove, configure, fixed, update, onKick, onReset, bonus, addStar, heroKick, heroReact, hero, setMate };
 }
