@@ -265,3 +265,9 @@ Toon Shading بتدرج 3 إلى 4 درجات (Gradient Map) مع حدود سو�
 - Cones are off by default now (a saved old setting is reset once). They stay as a training option in settings ("الأقماع") and in the demo button. They are a bit larger (about 55 cm).
 - Zoom: pinch with two fingers, mouse wheel, or "التقريب" - / + in settings. Range 0.7x to 1.8x, remembered on the phone. Zoom changes the field of view and aim.js reads the same zoom, so the ball still goes where the finger points at every zoom level. A pinch cancels the swipe, it never kicks.
 - Rollback: git tag players-stable is the version before this round.
+
+## Round 4: loading screen and curve
+- Loading screen ("جاري التحميل..." with the title) shows first and stays until the real players are ready, so the cartoon players never flash. If the quality is low or ?cartoon=1, it goes away at once and the cartoon players are used. If the models need more than 15 seconds, it gives up and shows the cartoon players. Models are cached by the browser after the first visit.
+- Curve is much more responsive: smaller dead zone, 1.8x gain, and a stronger spin (max 120, was 45). A 30 degree bend now moves the ball about 0.9 m sideways at mid flight (was about 0.15 m). The ball still lands on the spot the finger ended on.
+- Settings has a new row "الانحناء" (- / +, from 0.5 to 2, default 1), remembered on the phone.
+- Rollback: git tag curve-stable is the version before this round.
