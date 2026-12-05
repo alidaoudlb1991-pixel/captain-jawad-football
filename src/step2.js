@@ -85,7 +85,22 @@ export function initStep2(ctx) {
   kBody.addShape(new CANNON.Sphere(0.3), new CANNON.Vec3(0.8, 0.2, 0));
   kBody.addShape(new CANNON.Sphere(0.3), new CANNON.Vec3(-0.8, 0.2, 0));
   kBody.position.set(0, 1.05, KEEPER_Z);
-  let keeperIn = false;
+  let keeperIn = false, kExtra = 0;
+  // chunk B helpers (used by mech.js): a giant keeper, and a wall that jumps or walks sideways
+  function keeperSize(g) {
+    kExtra = (g - 1) * 1.05;
+    keeper.scale.setScalar(0.85 * g); kPivot.scale.setScalar(g);
+    kBody.shapes.length = 0; kBody.shapeOffsets.length = 0; kBody.shapeOrientations.length = 0;
+    kBody.addShape(new CANNON.Box(new CANNON.Vec3(0.42 * g, 0.88 * g, 0.3)), new CANNON.Vec3(0, -0.17 * g, 0));
+    kBody.addShape(new CANNON.Sphere(0.3 * g), new CANNON.Vec3(0, 0.5 * g, 0));
+    kBody.addShape(new CANNON.Sphere(0.3 * g), new CANNON.Vec3(0.8 * g, 0.2 * g, 0));
+    kBody.addShape(new CANNON.Sphere(0.3 * g), new CANNON.Vec3(-0.8 * g, 0.2 * g, 0));
+    kBody.updateBoundingRadius();
+  }
+  function wallMove(dx, dy) {
+    obstacles.position.set(dx, dy, 0);
+    obsBodies.forEach((b) => b.position.set(b._base.x + dx, b._base.y + dy, b._base.z));
+  }
 
   // keeper brain
   const k = { x: 0, y: 1.05, tilt: 0, t: 0, dive: null, joy: 0, arms: 0.5 };
@@ -189,7 +204,7 @@ export function initStep2(ctx) {
   // ---------- wall, cones, targets ----------
   const obstacles = new THREE.Group(); scene.add(obstacles);
   const obsBodies = [];
-  const addObs = (body) => { world.addBody(body); obsBodies.push(body); };
+  const addObs = (body) => { body._base = body.position.clone(); world.addBody(body); obsBodies.push(body); };
   function clearObstacles() {
     while (obstacles.children.length) obstacles.remove(obstacles.children[0]);
     obsBodies.splice(0).forEach((b) => world.removeBody(b));
@@ -313,8 +328,8 @@ export function initStep2(ctx) {
     if (state.saved && state.phase === 'flying' && state.shotTime - state.savedAt > 0.9) endShot(false);
     // body follows the animation (kinematic, with speed so the ball gets a proper push)
     const px = kBody.position.x, py = kBody.position.y;
-    kBody.velocity.set((k.x - px) / dt, (k.y - py) / dt, 0);
-    kBody.position.set(k.x, k.y, KEEPER_Z);
+    kBody.velocity.set((k.x - px) / dt, (k.y + kExtra - py) / dt, 0);
+    kBody.position.set(k.x, k.y + kExtra, KEEPER_Z);
     kBody.quaternion.setFromEuler(0, 0, k.tilt);
   }
   function onKick(sh) {
@@ -326,7 +341,7 @@ export function initStep2(ctx) {
     real.hop = 0.0001;
   }
   function update(dt) {
-    keeper.position.set(k.x, k.y, KEEPER_Z);
+    keeper.position.set(k.x, k.y + kExtra * 0.85, KEEPER_Z);
     keeper.rotation.z = k.tilt;
     const diving = !!k.dive && k.dive.t > (LEVELS[settings.keeper].delay || 0);
     const armTarget = diving ? 1.35 : 0.55 + Math.sin(k.t * 3) * 0.12;
@@ -336,7 +351,7 @@ export function initStep2(ctx) {
     K.head.position.y = 0.98 + Math.sin(k.joy * Math.PI) * 0.15;
     keeperBlob.position.x = k.x; keeperBlob.scale.setScalar(clamp(1 - (k.y - 1.05) * 0.4, 0.5, 1));
     if (real.on) {
-      kPivot.position.set(k.x, k.y, KEEPER_Z); kPivot.rotation.z = k.tilt;
+      kPivot.position.set(k.x, k.y + kExtra, KEEPER_Z); kPivot.rotation.z = k.tilt;
       const up = clamp((k.arms - 0.55) / 0.8, 0, 1), joy = Math.sin(k.joy * Math.PI);
       real.keeper.pose.armsUp = Math.max(up, joy, 0.12 + Math.sin(k.t * 3) * 0.05);
       real.keeper.mixer.update(dt); applyPose(real.keeper, real.keeper.pose);
@@ -350,5 +365,5 @@ export function initStep2(ctx) {
   function onReset() { state.saved = false; k.dive = null; heroReset(); }
   function addStar() { state.stars = (state.stars || 0) + 1; if (stars) stars.textContent = state.stars; }
   const configure = (c) => { transient = !!c; if (c) Object.assign(settings, c); else Object.assign(settings, JSON.parse(localStorage.getItem('cj_settings') || '{}')); apply(); transient = false; };
-  return { configure, fixed, update, onKick, onReset, bonus, addStar, heroKick, heroReact, hero };
+  return { keeperSize, wallMove, configure, fixed, update, onKick, onReset, bonus, addStar, heroKick, heroReact, hero };
 }
