@@ -23,3 +23,12 @@
 
 ## Graphics round 1
 - No new external assets. Grass, sky, clouds, shadows, dust, sparkles, confetti and the sun glow are all made in code (Three.js) and generated textures.
+
+## Players round (realistic players)
+| Asset | Used for | Source | Author | License |
+|---|---|---|---|---|
+| Universal Base Characters (Standard) | player bodies, hair, skin | https://quaternius.itch.io/universal-base-characters | Quaternius | CC0 1.0 |
+| Universal Animation Library (Standard) | idle and jog animations | https://quaternius.itch.io/universal-animation-library | Quaternius | CC0 1.0 |
+
+- Models were shrunk (smaller textures, compressed) for phones. Files: public/models/*.glb and skin_light.jpg.
+- The kits (shirt, shorts, socks, boots, gloves) are built in code. No logos, no numbers, no real names. The cartoon fallback players are made in code too.
