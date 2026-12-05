@@ -32,3 +32,11 @@
 
 - Models were shrunk (smaller textures, compressed) for phones. Files: public/models/*.glb and skin_light.jpg.
 - The kits (shirt, shorts, socks, boots, gloves) are built in code. No logos, no numbers, no real names. The cartoon fallback players are made in code too.
+
+## Step 4 and portrait card
+| Asset | Used for | Source | Author | License |
+|---|---|---|---|---|
+| Cartoon illustration of Captain Jawad (face crop, 192 px) | portrait card on the map and level-end screens (src/portrait.js) | provided by Ali (the project owner) | Ali / illustration he supplied | user-provided, used with his approval |
+
+- It is a cartoon illustration, not a photo of a real person. First name only. The portrait is embedded as a small image inside src/portrait.js.
+- Step 4 (levels, map, world looks, special levels) adds no other external assets: everything is code and colours.
