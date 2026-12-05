@@ -35,7 +35,7 @@
 - [ ] الخطوة 3: شخصية البطل
 - [ ] الخطوة 4: نظام المراحل
 - [ ] الخطوة 5: العملات والمتجر والترقيات
-- [ ] الخطوة 6: الواجهة العربية وتجربة الطفل
+- [x] الخطوة 6: الواجهة العربية وتجربة الطفل (تنتظر فحص علي)
 - [ ] الخطوة 7: المؤثرات والاحتفالات
 - [ ] الخطوة 8: الأداء والتجربة النهائية
 
@@ -343,6 +343,13 @@ Toon Shading بتدرج 3 إلى 4 درجات (Gradient Map) مع حدود سو�
 - Shirt colours are applied to the 3D hero; balls change tint and trail colour.
 - Cabinet: one cup per finished world, 5 medals (first goal, 50 goals, 10 curved goals, 30 stars, 3 stars in a level).
 - Not built: power meter on the portrait screens beyond the skills screen; outfit screen is the shop shirts tab.
+
+## Step 6: Arabic UI and child experience (built in chunks A, B, C, waiting for Ali's check)
+- Rollback tag: step6-before.
+- Chunk A: src/fonts.css embeds Cairo (600, 800) and Lalezar (400), Arabic and Latin subsets, SIL OFL, so the game looks the same offline (Google Fonts links removed). src/start.js: start screen (portrait, title "مغامرة كابتن جواد", green "ابدأ اللعب"), plus bigger colourful buttons (orange reset, blue settings, map button min 48 px).
+- Chunk B: src/coach.js: coach bubble after every shot (goal, corner goal, keeper save, miss), kind wording only. Drag hint (finger circle on a dotted curve) until the first drag, saved as cj_tut.
+- Chunk C: src/settings.js: settings screen with sound and music switches (saved in cj_audio, they only store the choice, real sounds come in Step 7), "show me how to shoot" (shows the hint again), "reset progress" with two confirmations (second one has a 4 second wait; clears cj_levels, cj_shop, cj_tut), and "advanced options" which opens the old developer panel.
+- Not tested on a real phone. The old text hint under the field is kept.
 
 ## Planned: hero portrait on profile screens (waiting for Ali's go, not built)
 - Ali sent a cartoon illustration of a boy footballer (red kit, number 10, thumbs up). It is the hero's portrait/avatar on the player card, at the power meter, in the skill details screen and in the clothing-change screen (and other hero-profile screens). It is an illustration, not a photo, so it can live in the public repo. It is only a portrait: the 3D hero is unchanged. If no portrait is available, a default avatar shows.
