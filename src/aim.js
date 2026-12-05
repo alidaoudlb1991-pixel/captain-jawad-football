@@ -43,8 +43,10 @@ export function landingX(yaw, spd, loft, spinY) {
 // "finger end = landing point" feels exactly like Step 2 on every screen shape.
 const CAM_NOW = { pos: [0, 2.7, -0.5], look: [0, 1.1, -24] };
 const CAM_STEP2 = { pos: [0, 2.6, -4.2], look: [0, 1.3, -24] };
+let ZOOM = 1;
+export function setZoom(z) { ZOOM = z; }   // zoom narrows the field of view: tan(fov/2) / zoom
 function xPerTan(cam, W, H) {
-  const fov = (W / H < 1 ? 75 : 55) * Math.PI / 180, asp = W / H, t = Math.tan(fov / 2);
+  const fov = (W / H < 1 ? 75 : 55) * Math.PI / 180, asp = W / H, t = Math.tan(fov / 2) / ZOOM;
   const c = cam.pos, f = [cam.look[0] - c[0], cam.look[1] - c[1], cam.look[2] - c[2]];
   const n = Math.hypot(f[0], f[1], f[2]); f[0] /= n; f[1] /= n; f[2] /= n;
   const rn = Math.hypot(f[2], f[0]), r = [-f[2] / rn, 0, f[0] / rn];
