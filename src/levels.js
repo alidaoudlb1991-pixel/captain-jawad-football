@@ -116,11 +116,13 @@ function finish(won) {
   const best = Math.max(s, prev);
   if (won) { sv.stars[cur.id] = best; if (cur.id < DATA.levels.length) sv.cur = Math.max(sv.cur, cur.id + 1); }
   persist();
+  const isFinal = won && cur.id === DATA.levels.length;
+  if (isFinal && hooks.finalWin) hooks.finalWin();
   const xtra = cur.three === 'curve' ? 'سجّل بكرة ملفوفة' : 'سدّد في حلقة الزاوية';
   const next = DATA.levels.find((l) => l.id === cur.id + 1);
   const nextOk = won && next && worldOpen(next.world);
   const lockMsg = won && next && !nextOk ? `<p>العالم الجاي يحتاج ${AR(DATA.worlds[next.world - 1].stars)} نجمة. عندك ${AR(total())}.</p>` : '';
-  endEl.innerHTML = `<div class="box"><div style="display:flex;justify-content:center;margin-bottom:6px">${portraitHTML(64)}</div><h3>${won ? 'برافو يا بطل!' : 'قريب! جرّب كمان'}</h3><div class="st">${'★'.repeat(s)}${'☆'.repeat(3 - s)}</div>${won ? `<p style="font-size:clamp(18px,5vw,24px);margin:0">+ ${AR(earned)} <i class="cn"></i> (عندك ${AR(shop.coins())})</p>` : ''}
+  endEl.innerHTML = `<div class="box"><div style="display:flex;justify-content:center;margin-bottom:6px">${portraitHTML(64)}</div><h3>${won ? (isFinal ? 'مبروك يا جواد، أنت بطل العالم! 🏆' : 'برافو يا بطل!') : 'قريب! جرّب كمان'}</h3><div class="st">${'★'.repeat(s)}${'☆'.repeat(3 - s)}</div>${won ? `<p style="font-size:clamp(18px,5vw,24px);margin:0">+ ${AR(earned)} <i class="cn"></i> (عندك ${AR(shop.coins())})</p>` : ''}
   <p>${won ? (s < 3 ? `للنجمة ${s < 2 ? 'الثانية: بأقل من ' + AR(cur.two + 1) + ' محاولات' : 'الثالثة: ' + xtra}` : 'ثلاث نجوم! ممتاز') : `انتهت المحاولات (${AR(cur.tries)})`}</p>${lockMsg}
   <div class="row"><button class="lv-btn" id="le-again">إعادة</button>${nextOk ? '<button class="lv-btn" id="le-next">التالي ◀</button>' : ''}<button class="lv-btn" id="le-map">الخريطة</button></div></div>`;
   setTimeout(() => {
@@ -129,7 +131,7 @@ function finish(won) {
     endEl.querySelector('#le-again').addEventListener('click', () => start(cur.id));
     const n = endEl.querySelector('#le-next'); if (n) n.addEventListener('click', () => start(cur.id + 1));
     endEl.querySelector('#le-map').addEventListener('click', showMap);
-  }, 1500);
+  }, isFinal ? 9000 : 1500);
 }
 
 window.__lv = DATA.levels;
