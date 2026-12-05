@@ -423,7 +423,7 @@ ball.addEventListener('collide', (e) => { if (e.body && e.body.material === matP
 world.addBody(ball);
 
 // ---------- game state ----------
-const state = { ballScreen: { x: 0, y: 0 }, phase: 'ready', t: 0, goals: 0, shots: 0, scored: false, shotTime: 0, excite: 0, netWobble: 0, squash: 0 };
+const state = { ballScreen: { x: 0, y: 0 }, phase: 'ready', t: 0, goals: 0, shots: 0, scored: false, shotTime: 0, excite: 0, netWobble: 0, squash: 0, finalT: 0 };
 const $ = (id) => document.getElementById(id);
 const goalEl = $('goal'), hintEl = $('hint');
 let resetTimer = null;
@@ -447,7 +447,7 @@ s2 = initStep2({ scene, world, ball, state, toon, withOutline, matBall, goal, GO
 window.__s2 = s2;
 const setWorldLook = initWorldLook({ skyU, hemi: hemiLight, sun, scene, pitch, crowd });
 const mech = initMech({ scene, ball, state, s2, GOAL_Z, say: showMessage });
-const levels = initLevels({ allows: (sc, sh) => mech.allows(sc, sh), configure: (c, m, w) => { s2.configure(c); mech.set(m); setWorldLook(w || 0); }, restart: () => { sfx('whistle'); state.goals = 0; state.shots = 0; $('goals').textContent = 0; $('shots').textContent = 0; resetBall(); } });
+const levels = initLevels({ allows: (sc, sh) => mech.allows(sc, sh), configure: (c, m, w) => { s2.configure(c); mech.set(m); setWorldLook(w || 0); }, restart: () => { sfx('whistle'); state.goals = 0; state.shots = 0; $('goals').textContent = 0; $('shots').textContent = 0; resetBall(); }, finalWin: () => finalWin() });
 window.__levels = levels;
 const doReset = () => { goalEl.className = ''; resetBall(); };
 const resetBtn = $('reset');
@@ -493,6 +493,38 @@ function confetti(big) {
     const p = new THREE.Vector3(GOAL_W * (Math.random() - 0.5), GOAL_H + 2 + Math.random() * 3, GOAL_Z + 2 + Math.random() * 4);
     spawn(p, new THREE.Vector3((Math.random() - 0.5) * 5, Math.random() * 3, (Math.random() - 0.2) * 4), COLORS.confetti[i % COLORS.confetti.length], 2.6, -3, 0.6 + Math.random() * 1.1);
   }
+}
+
+// ---------- final celebration: the hero lifts the cup under fireworks ----------
+const FW_COLORS = [0xffd23f, 0xff5d8f, 0x5dd6ff, 0x8dff5d, 0xffffff, 0xff8c42];
+function firework(x, y, z) {   // a ball of coloured sparks that falls as it fades
+  for (let i = 0; i < 42; i++) {
+    const a = Math.random() * Math.PI * 2, b = Math.acos(2 * Math.random() - 1), sp = 5 + Math.random() * 4.5;
+    spawn(new THREE.Vector3(x, y, z), new THREE.Vector3(Math.sin(b) * Math.cos(a) * sp, Math.cos(b) * sp, Math.sin(b) * Math.sin(a) * sp * 0.6), FW_COLORS[i % FW_COLORS.length], 1.7 + Math.random() * 0.6, -3.2, 0.9 + Math.random() * 0.8);
+  }
+}
+const cup = (() => {   // a little gold trophy, built from simple shapes
+  const g = new THREE.Group();
+  const gold = toon(0xf5b81d), dark = toon(0x7a5200);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.4, 0.14, 20), dark); base.position.y = 0.07; g.add(base);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.14, 0.22, 16), gold); stem.position.y = 0.25; g.add(stem);
+  const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.16, 0.5, 20), gold); bowl.position.y = 0.61; g.add(bowl);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.045, 10, 24), gold); rim.position.y = 0.86; rim.rotation.x = Math.PI / 2; g.add(rim);
+  for (const s of [-1, 1]) { const h = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.04, 8, 18, Math.PI), gold); h.position.set(s * 0.47, 0.66, 0); h.rotation.z = s * -Math.PI / 2; g.add(h); }
+  g.visible = false; scene.add(g);
+  return g;
+})();
+const finalBan = document.createElement('div');
+finalBan.style.cssText = 'position:fixed;top:24%;left:50%;transform:translate(-50%,0) scale(0);z-index:60;width:92%;text-align:center;font:900 clamp(26px,8vw,46px) Cairo,sans-serif;color:#ffd23f;-webkit-text-stroke:2px #23324a;text-shadow:0 4px 0 #23324a;transition:transform .55s cubic-bezier(.2,2,.4,1);pointer-events:none';
+finalBan.textContent = 'مبروك يا جواد، أنت بطل العالم! 🏆';
+document.body.appendChild(finalBan);
+const finalFx = { fwT: 0 };
+function finalWin() {   // called by levels.js when the last level is won
+  state.finalT = 8.2; finalFx.fwT = 0;
+  const hp = s2.hero.p ? s2.hero.p.root.position : null;
+  if (hp) { cup.position.set(hp.x, 0.9, hp.z + 0.45); cup.rotation.set(0, 0, 0); cup.scale.setScalar(0.01); cup.visible = true; }
+  confetti(true); sfx('final');
+  finalBan.style.transform = 'translate(-50%,0) scale(1)';
 }
 
 // ---------- shooting input ----------
@@ -676,6 +708,24 @@ function frame() {
   updateCrowd(state.t, state.excite);
   flags.forEach((f, i) => { f.rotation.y = Math.sin(state.t * 5 + i) * 0.25; });
   clouds.forEach((c, i) => { c.position.x += dt * (0.5 + (i % 3) * 0.3); if (c.position.x > 130) c.position.x = -130; });
+  if (state.finalT > 0) {
+    // the final: the hero turns to the camera and lifts the cup, fireworks behind the goal
+    state.finalT -= rawDt;
+    const hp = s2.hero.p ? s2.hero.p.root.position : null;
+    const el = 8.2 - state.finalT, lift = Math.min(1, el / 1.6);
+    if (hp) {
+      s2.hero.p.root.rotation.y = -0.15;   // face the camera
+      s2.hero.p.pose.armsUp = lift;
+      cup.scale.setScalar(0.01 + lift * 1.15);
+      cup.position.set(hp.x, 0.9 + lift * 1.55 + Math.sin(state.t * 3) * 0.07 * lift, hp.z + 0.45);
+      cup.rotation.y += dt * 1.4;
+      camera.position.lerp(tmpV.set(hp.x * 0.55, 2.1, hp.z + 6.2), 0.05);
+      camera.lookAt(hp.x, 1.8, hp.z);
+    }
+    finalFx.fwT -= rawDt;
+    if (finalFx.fwT <= 0) { finalFx.fwT = 0.4 + Math.random() * 0.35; firework(-13 + Math.random() * 26, 6.5 + Math.random() * 6, GOAL_Z - 2 - Math.random() * 6); }
+    if (state.finalT <= 0) { cup.visible = false; finalBan.style.transform = 'translate(-50%,0) scale(0)'; if (s2.hero.p) { s2.hero.p.pose.armsUp = 0; s2.hero.p.root.rotation.y = Math.PI - 0.15; } }
+  } else {
   // camera: stays behind the ball, follows a little while it flies
   const target = CAM_LOOK;
   const follow = state.phase === 'ready' ? 0 : 0.25;
@@ -685,6 +735,7 @@ function frame() {
   tmpV.set(Math.max(-7, Math.min(7, ball.position.x)), Math.max(0, Math.min(4, ball.position.y)), Math.max(-30, Math.min(-8, ball.position.z)));
   tmpV.copy(target).lerp(tmpV, follow);
   camera.lookAt(tmpV);
+  }
   composer.render();
   requestAnimationFrame(frame);
 }
@@ -753,4 +804,4 @@ window.addEventListener('wheel', (e) => { if (isBtn(e)) return; setZoomLevel(zoo
 camera.position.copy(CAM_POS);
 camera.lookAt(CAM_LOOK);
 frame();
-window.__game = { state, camera, kick, ball, renderer, endShot };
+window.__game = { state, camera, kick, ball, renderer, endShot, finalWin };
