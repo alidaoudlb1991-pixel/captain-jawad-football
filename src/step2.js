@@ -188,7 +188,7 @@ export function initStep2(ctx) {
     }
     h.mixer.update(dt); applyPose(h, h.pose);
   }
-  const wantReal = () => !!real.A && !document.body.classList.contains('lowfx') && !/[?&]cartoon=1/.test(location.search);
+  const wantReal = () => !!real.A && !/[?&]cartoon=1/.test(location.search);   // the hero and keeper stay real at every quality level; low quality only cuts shadows, smoothing and sharpness
   function startPlayer(p, anim) { const a = p.actions[anim]; a.play(); a.time = Math.random() * a.getClip().duration; }
   // the shirt he bought in the shop: colours only, the rest of the look stays the same
   function heroKit() {
@@ -213,7 +213,7 @@ export function initStep2(ctx) {
   function ensureReal() {
     if (real.A) { refreshReal(); return hideLoading(); }
     if (loadingReal) return;
-    if (document.body.classList.contains('lowfx') || /[?&]cartoon=1/.test(location.search)) return hideLoading();
+    if (/[?&]cartoon=1/.test(location.search)) return hideLoading();
     loadingReal = true;
     const guard = setTimeout(hideLoading, 15000);   // slow network: show the cartoon players instead of waiting forever
     loadPlayerAssets(import.meta.env.BASE_URL + 'models/').then((A) => { real.A = A; refreshReal(); clearTimeout(guard); hideLoading(); }).catch((e) => { loadingReal = false; clearTimeout(guard); console.warn('players not loaded, using simple ones', e); hideLoading(); });
