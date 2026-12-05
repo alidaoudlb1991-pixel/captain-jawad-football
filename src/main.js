@@ -8,6 +8,7 @@ import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { COLORS } from './colors.js';
 import { computeShot } from './aim.js';
 import { initStep2 } from './step2.js';
+import { initLook } from './look.js';
 
 // ---------- basic setup ----------
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -17,7 +18,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.92;
+renderer.toneMappingExposure = 0.98;
 document.body.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -31,7 +32,7 @@ const GOAL_H = 3.4;
 const GOAL_D = 3;
 const BALL_R = 0.5;
 const BALL_START = new THREE.Vector3(0, BALL_R, -12);
-const CAM_POS = new THREE.Vector3(0, 2.6, -4.2);
+const CAM_POS = new THREE.Vector3(0, 2.15, -3.0);
 
 // ---------- toon helpers ----------
 const gradientMap = (() => {
@@ -79,11 +80,11 @@ function makeCloud(x, y, z, s) {
   scene.add(g);
   clouds.push(g);
 }
-[[-60, 45, -140, 5], [10, 60, -170, 7], [70, 50, -130, 5], [-110, 65, -60, 6], [105, 58, -70, 5], [-20, 38, -110, 4], [40, 70, -190, 8]].forEach((a) => makeCloud(...a));
+[[-60, 45, -140, 5], [10, 60, -170, 7], [70, 50, -130, 5], [-110, 65, -60, 6], [105, 58, -70, 5], [-20, 38, -110, 4], [40, 70, -190, 8], [-80, 30, -200, 6], [30, 28, -220, 6], [90, 34, -180, 5], [-30, 52, -160, 5], [60, 44, -100, 3.5], [-70, 40, -90, 4], [0, 80, -120, 6], [-130, 48, -150, 6]].forEach((a) => makeCloud(...a));
 
 // ---------- lights ----------
-scene.add(new THREE.HemisphereLight(COLORS.hemiSky, COLORS.hemiGround, 0.8));
-const sun = new THREE.DirectionalLight(COLORS.sun, 2.0);
+scene.add(new THREE.HemisphereLight(COLORS.hemiSky, COLORS.hemiGround, 0.85));
+const sun = new THREE.DirectionalLight(COLORS.sun, 2.25);
 sun.position.set(-18, 30, -2);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -92,27 +93,45 @@ sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
 sun.target.position.set(0, 0, -18);
 scene.add(sun, sun.target);
-const rim = new THREE.DirectionalLight(0xffd9a8, 1.0); // rim light so shapes pop
+const rim = new THREE.DirectionalLight(0xffc88a, 1.1); // rim light so shapes pop
 rim.position.set(14, 10, -50);
 scene.add(rim);
 
 // ---------- pitch ----------
 function pitchTexture() {
-  const W = 1024, H = 1408; // 70m x 96m
+  const W = 1536, H = 2106; // 70m x 96m
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d');
   const stripes = 16;
   for (let i = 0; i < stripes; i++) {
-    g.fillStyle = i % 2 ? COLORS.grassDark : COLORS.grassLight;
-    g.fillRect(0, (i * H) / stripes, W, H / stripes + 1);
+    const y0 = (i * H) / stripes, h = H / stripes + 1;
+    const gr = g.createLinearGradient(0, y0, 0, y0 + h);
+    const a = i % 2 ? COLORS.grassDark : COLORS.grassLight, b = i % 2 ? '#3fae43' : '#62d04f';
+    gr.addColorStop(0, a); gr.addColorStop(0.5, b); gr.addColorStop(1, a);
+    g.fillStyle = gr; g.fillRect(0, y0, W, h);
   }
-  // soft grass speckles
-  for (let i = 0; i < 2500; i++) {
-    g.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,60,0,0.06)';
-    g.fillRect(Math.random() * W, Math.random() * H, 3, 8);
+  // big soft patches so the grass is not one flat color
+  for (let i = 0; i < 70; i++) {
+    const x = Math.random() * W, y = Math.random() * H, r = 60 + Math.random() * 160;
+    const rg = g.createRadialGradient(x, y, 0, x, y, r);
+    const dark = Math.random() > 0.5;
+    rg.addColorStop(0, dark ? 'rgba(0,70,10,0.10)' : 'rgba(255,255,160,0.08)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  g.strokeStyle = COLORS.line; g.lineWidth = 7; g.lineCap = 'round';
+  // fine blades
+  g.lineCap = 'round';
+  for (let i = 0; i < 14000; i++) {
+    const x = Math.random() * W, y = Math.random() * H, l = 6 + Math.random() * 12;
+    g.strokeStyle = Math.random() > 0.5 ? 'rgba(255,255,200,0.10)' : 'rgba(0,70,10,0.14)';
+    g.lineWidth = 1.5 + Math.random() * 1.5;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 4, y - l); g.stroke();
+  }
+  // darker edges toward the sides and ends
+  const eg = g.createLinearGradient(0, 0, W, 0);
+  eg.addColorStop(0, 'rgba(0,50,10,0.28)'); eg.addColorStop(0.12, 'rgba(0,50,10,0)'); eg.addColorStop(0.88, 'rgba(0,50,10,0)'); eg.addColorStop(1, 'rgba(0,50,10,0.28)');
+  g.fillStyle = eg; g.fillRect(0, 0, W, H);
+  g.strokeStyle = COLORS.line; g.lineWidth = 10; g.lineCap = 'round';
   const m = W / 70; // px per meter
   const zpx = (z) => (z + 53) * m;  // plane covers z from -53 to +43
   const xpx = (x) => W / 2 + x * m;
@@ -150,9 +169,9 @@ function bar(len, r, x, y, z, rotZ = 0, rotX = 0) {
   withOutline(m, 0.04);
   goal.add(m);
 }
-bar(GOAL_H, 0.12, -GOAL_W / 2, GOAL_H / 2, 0);
-bar(GOAL_H, 0.12, GOAL_W / 2, GOAL_H / 2, 0);
-bar(GOAL_W + 0.24, 0.12, 0, GOAL_H, 0, Math.PI / 2);
+bar(GOAL_H, 0.15, -GOAL_W / 2, GOAL_H / 2, 0);
+bar(GOAL_H, 0.15, GOAL_W / 2, GOAL_H / 2, 0);
+bar(GOAL_W + 0.3, 0.15, 0, GOAL_H, 0, Math.PI / 2);
 // back supports
 bar(Math.hypot(GOAL_H, GOAL_D), 0.06, -GOAL_W / 2, GOAL_H / 2, -GOAL_D / 2, 0, Math.atan2(GOAL_D, GOAL_H) * -1);
 bar(Math.hypot(GOAL_H, GOAL_D), 0.06, GOAL_W / 2, GOAL_H / 2, -GOAL_D / 2, 0, Math.atan2(GOAL_D, GOAL_H) * -1);
@@ -169,11 +188,11 @@ function netPlane(w, h, nx, ny, setup) {
   setup(l);
   return l;
 }
-const backNet = netPlane(GOAL_W, GOAL_H, 28, 10, (l) => { l.position.set(0, GOAL_H / 2, -GOAL_D); });
+const backNet = netPlane(GOAL_W, GOAL_H, 44, 16, (l) => { l.position.set(0, GOAL_H / 2, -GOAL_D); });
 netGroup.add(backNet);
-netGroup.add(netPlane(GOAL_D, GOAL_H, 8, 10, (l) => { l.rotation.y = Math.PI / 2; l.position.set(-GOAL_W / 2, GOAL_H / 2, -GOAL_D / 2); }));
-netGroup.add(netPlane(GOAL_D, GOAL_H, 8, 10, (l) => { l.rotation.y = Math.PI / 2; l.position.set(GOAL_W / 2, GOAL_H / 2, -GOAL_D / 2); }));
-netGroup.add(netPlane(GOAL_W, GOAL_D, 28, 8, (l) => { l.rotation.x = Math.PI / 2; l.position.set(0, GOAL_H, -GOAL_D / 2); }));
+netGroup.add(netPlane(GOAL_D, GOAL_H, 12, 16, (l) => { l.rotation.y = Math.PI / 2; l.position.set(-GOAL_W / 2, GOAL_H / 2, -GOAL_D / 2); }));
+netGroup.add(netPlane(GOAL_D, GOAL_H, 12, 16, (l) => { l.rotation.y = Math.PI / 2; l.position.set(GOAL_W / 2, GOAL_H / 2, -GOAL_D / 2); }));
+netGroup.add(netPlane(GOAL_W, GOAL_D, 44, 12, (l) => { l.rotation.x = Math.PI / 2; l.position.set(0, GOAL_H, -GOAL_D / 2); }));
 // target zones (small circles in the corners), just for looks in this step
 [-1, 1].forEach((s) => {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.07, 10, 32), toon(COLORS.orange));
@@ -319,6 +338,7 @@ const ballGeo = classicBallGeometry(BALL_R);
 const ballMesh = new THREE.Mesh(ballGeo, toon(0xffffff, { vertexColors: true }));
 ballMesh.castShadow = true;
 withOutline(ballMesh, 0.035);
+ballMesh.castShadow = true;
 const ballHolder = new THREE.Group();
 ballHolder.add(ballMesh);
 // a small soft shine on the ball (does not spin with the ball, like a light reflection)
@@ -373,6 +393,7 @@ const $ = (id) => document.getElementById(id);
 const goalEl = $('goal'), hintEl = $('hint');
 let resetTimer = null;
 let s2 = null;
+let look = null;
 function resetBall() {
   clearTimeout(resetTimer);
   if (s2) s2.onReset();
@@ -384,6 +405,7 @@ function resetBall() {
   trail.forEach((m) => (m.visible = false));
 }
 resetBall();
+look = initLook({ scene, sun, spawn, ball, ground, state, gradientMap, GOAL_Z });
 s2 = initStep2({ scene, world, ball, state, toon, withOutline, matBall, goal, GOAL_W, GOAL_H, endShot, showMessage });
 const doReset = () => { goalEl.className = ''; resetBall(); };
 const resetBtn = $('reset');
@@ -403,9 +425,9 @@ function showMessage(text, isMiss) {
 // ---------- particles (grass bits on kick, confetti on goal) ----------
 const particles = [];
 const partGeo = new THREE.PlaneGeometry(0.22, 0.22);
-function spawn(pos, vel, color, life, grav = -9) {
+function spawn(pos, vel, color, life, grav = -9, size = 1) {
   const m = new THREE.Mesh(partGeo, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true }));
-  m.position.copy(pos);
+  m.position.copy(pos); m.scale.setScalar(size);
   scene.add(m);
   particles.push({ m, vel, life, max: life, grav, spin: new THREE.Vector3(Math.random() * 8, Math.random() * 8, Math.random() * 8) });
 }
@@ -413,9 +435,9 @@ function grassBurst() {
   for (let i = 0; i < 14; i++) spawn(new THREE.Vector3(ball.position.x, 0.1, ball.position.z), new THREE.Vector3((Math.random() - 0.5) * 4, 2 + Math.random() * 3, (Math.random() - 0.7) * 4), i % 3 ? COLORS.grassLight : 0x2f8f3a, 0.8);
 }
 function confetti() {
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 150; i++) {
     const p = new THREE.Vector3(GOAL_W * (Math.random() - 0.5), GOAL_H + 2 + Math.random() * 3, GOAL_Z + 2 + Math.random() * 4);
-    spawn(p, new THREE.Vector3((Math.random() - 0.5) * 5, Math.random() * 3, (Math.random() - 0.2) * 4), COLORS.confetti[i % COLORS.confetti.length], 2.4, -3);
+    spawn(p, new THREE.Vector3((Math.random() - 0.5) * 5, Math.random() * 3, (Math.random() - 0.2) * 4), COLORS.confetti[i % COLORS.confetti.length], 2.6, -3, 0.6 + Math.random() * 1.1);
   }
 }
 
@@ -490,7 +512,8 @@ function endShot(scored) {
   state.phase = 'done';
   if (scored) {
     state.goals++; $('goals').textContent = state.goals;
-    const star = s2.bonus(state.cross); if (star) s2.addStar();
+    const star = s2.bonus(state.cross); if (star) { s2.addStar(); look.sparkle(state.cross); }
+    look.flash();
     showMessage(star ? 'هدف الزاوية!' : 'جوووول!', false); confetti(); state.excite = 1; state.netWobble = 1;
   } else {
     if (!state.saved) showMessage('حاول مرة ثانية يا بطل!', true);
@@ -529,7 +552,7 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   state.t += dt;
   step(dt);
-  s2.update(dt);
+  s2.update(dt); look.update(dt);
   // sync ball
   ballHolder.position.copy(ball.position);
   ballMesh.quaternion.set(ball.quaternion.x, ball.quaternion.y, ball.quaternion.z, ball.quaternion.w);
@@ -571,7 +594,7 @@ function frame() {
   flags.forEach((f, i) => { f.rotation.y = Math.sin(state.t * 5 + i) * 0.25; });
   clouds.forEach((c, i) => { c.position.x += dt * (0.5 + (i % 3) * 0.3); if (c.position.x > 130) c.position.x = -130; });
   // camera: stays behind the ball, follows a little while it flies
-  const target = new THREE.Vector3(0, 1.3, GOAL_Z + 6);
+  const target = new THREE.Vector3(0, 1.45, GOAL_Z + 6);
   const follow = state.phase === 'ready' ? 0 : 0.25;
   const camGoal = CAM_POS.clone().add(new THREE.Vector3(ball.position.x * 0.2 * follow * 4, 0, 0));
   camera.position.lerp(camGoal, 0.08);
@@ -602,6 +625,6 @@ function onResize() {
 window.addEventListener('resize', onResize);
 onResize();
 camera.position.copy(CAM_POS);
-camera.lookAt(0, 1.3, GOAL_Z + 6);
+camera.lookAt(0, 1.45, GOAL_Z + 6);
 frame();
 window.__game = { state, camera, kick, ball };
