@@ -8,7 +8,7 @@ export const COLORS = {
   skyTop: 0x3aa8f0,
   skyMid: 0x8fd8ff,
   skyBottom: 0xfff1c9,     // warm horizon (golden afternoon of the neighborhood pitch)
-  sun: 0xfff0c4,
+  sun: 0xffe3b0,
   hemiSky: 0xbfe6ff,
   hemiGround: 0x6fbf5a,
   ball: 0xffffff,
