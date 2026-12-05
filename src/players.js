@@ -91,6 +91,25 @@ export async function loadPlayerAssets(base = './models/') {
   const noHeadGeo = geometryWithoutHead(bodyMesh.geometry, headIdx);
   const hairs = [h1, h2].map((h) => { let mesh; h.scene.traverse((o) => { if (o.isMesh) mesh = o; }); return mesh; });
   // a lighter, smoother skin for the hero (made once from the same free texture): paler olive tone, softer face (no stubble shading)
+  // same light skin, but the face area is shifted so its average colour matches the body (no head/body mismatch)
+  const matchTex = (() => {
+    const S = skinImg.width, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+    g.drawImage(skinImg, 0, 0, S, S); const im = g.getImageData(0, 0, S, S), d = im.data, f = S / 1024;
+    const fa = [0, 0, 0], ba = [0, 0, 0]; let fn = 0, bn = 0;
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const i = (y * S + x) * 4, face = x < 400 * f && y < 400 * f;
+      if (face && x > 60 * f && x < 340 * f && y > 60 * f && y < 340 * f) { fa[0] += d[i]; fa[1] += d[i + 1]; fa[2] += d[i + 2]; fn++; }
+      else if (!face && d[i] > 60) { ba[0] += d[i]; ba[1] += d[i + 1]; ba[2] += d[i + 2]; bn++; }
+    }
+    const tgt = [0, 1, 2].map((k) => ba[k] / bn);
+    for (let y = 0; y < 400 * f; y++) for (let x = 0; x < 400 * f; x++) {
+      const i = (y * S + x) * 4; const diff = Math.abs(0.3 * (d[i] - tgt[0]) + 0.59 * (d[i + 1] - tgt[1]) + 0.11 * (d[i + 2] - tgt[2]));
+      const w = Math.max(0.15, Math.min(0.7, 0.7 - (diff - 45) * 0.011));
+      for (let k = 0; k < 3; k++) d[i + k] = d[i + k] * (1 - w) + tgt[k] * w;
+    }
+    g.putImageData(im, 0, 0); 
+    const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  })();
   const boyTex = (() => {
     const S = skinImg.width, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
     g.drawImage(skinImg, 0, 0, S, S); const im = g.getImageData(0, 0, S, S), d = im.data, f = S / 1024;
@@ -119,7 +138,7 @@ export async function loadPlayerAssets(base = './models/') {
       fringeGeo.scale(rx, 1, rz); fringeGeo.translate(cx, browY + 0.03 + H / 2, cz);
     }
   }
-  return { noHeadGeo, boyTex, fringeGeo, scene, bodyMesh, anims: anims.animations, skinTex, darkTex: bodyMesh.material.map, headInv: bodyMesh.skeleton.boneInverses[headIdx].clone(), hairs, numberSpot };
+  return { noHeadGeo, matchTex, boyTex, fringeGeo, scene, bodyMesh, anims: anims.animations, skinTex, darkTex: bodyMesh.material.map, headInv: bodyMesh.skeleton.boneInverses[headIdx].clone(), hairs, numberSpot };
 }
 
 const cache = new Map();
@@ -154,7 +173,7 @@ export function createPlayer(A, kit) {
     else if (k === 'socks') o.material = kitMat('k', kit.socks, kit.socksTrim ?? kit.socks);
     else if (k === 'boots') o.material = kitMat('b', kit.boots, kit.boots, 0.5);
     else if (k === 'gloves') { if (kit.gloves) o.material = kitMat('g', kit.gloves, kit.gloves, 0.6); else o.visible = false; }
-    else if (o.geometry.attributes.position.count > 5000) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0x3a2016); if (kit.cartoonHead) o.geometry = A.noHeadGeo; o.material.map = kit.boy ? A.boyTex : kit.light ? A.skinTex : A.darkTex; if (kit.boy) o.material.emissive.set(0x2a1810); o.material.needsUpdate = true; }
+    else if (o.geometry.attributes.position.count > 5000) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0x3a2016); if (kit.cartoonHead) o.geometry = A.noHeadGeo; o.material.map = kit.boy ? A.boyTex : kit.match ? A.matchTex : kit.light ? A.skinTex : A.darkTex; if (kit.boy) o.material.emissive.set(0x2a1810); o.material.needsUpdate = true; }
   });
   if (kit.browColor != null) root.traverse((o) => { if (o.name === 'Eyebrows' && o.isMesh) { o.material = o.material.clone(); o.material.color.set(kit.browColor); } });
   let head; root.traverse((o) => { if (o.isBone && o.name === 'Head') head = o; });
