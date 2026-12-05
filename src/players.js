@@ -190,6 +190,16 @@ export function createPlayer(A, kit) {
     const h = A.hairs[kit.hair].clone(); h.material = h.material.clone(); h.material.color.set(kit.hairColor ?? 0x222222); h.castShadow = false;
     h.matrixAutoUpdate = false; h.matrix.copy(A.headInv); head.add(h);
   }
+  if (kit.armband) {   // captain armband: blue band with a white stripe on the left upper arm (sleeve)
+    let ua, la; root.traverse((o) => { if (o.isBone && o.name === 'upperarm_l') ua = o; if (o.isBone && o.name === 'lowerarm_l') la = o; });
+    if (ua && la) {
+      const v = la.position.clone(), len = v.length(), dir = v.clone().normalize(), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      const ab = kit.armband, g = new THREE.Group();
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(ab.r, ab.r, len * 0.17, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0x2457c5, roughness: 0.7, side: THREE.DoubleSide }));
+      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(ab.r * 1.01, ab.r * 1.01, len * 0.04, 16, 1, true), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, side: THREE.DoubleSide }));
+      g.add(band, stripe); g.quaternion.copy(q); g.position.copy(dir.multiplyScalar(len * (ab.at ?? 0.45))); band.castShadow = false; stripe.castShadow = false; ua.add(g);
+    }
+  }
   if (kit.number != null && A.numberSpot) {
     const sp = A.numberSpot; let sb; root.traverse((o) => { if (o.isBone && o.name === 'spine_03') sb = o; });
     const d = new THREE.Mesh(new THREE.PlaneGeometry(0.2, 0.26), numberMat(kit.number, kit.numberColor, kit.numberOutline));
