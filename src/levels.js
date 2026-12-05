@@ -30,8 +30,10 @@ css.textContent = `
 .lv-hero{position:absolute;width:11%;aspect-ratio:1;transform:translate(-50%,-185%);background:#ff3b30;border:3px solid #23324a;border-radius:50%;color:#fff;font:800 clamp(12px,3.6vw,18px) 'Cairo',sans-serif;display:flex;align-items:center;justify-content:center;pointer-events:none;box-shadow:0 3px 0 #23324a}
 .lv-btn{pointer-events:auto;border:3px solid #23324a;background:linear-gradient(#ffe270,#ffc82a);color:#23324a;border-radius:16px;padding:6px 16px;font:800 clamp(14px,4vw,20px) 'Cairo',sans-serif;box-shadow:0 4px 0 #23324a;touch-action:manipulation}
 #lv-free{display:block;margin:0 auto}
-#lv-bar{position:fixed;z-index:8;left:0;right:0;top:calc(max(8px,env(safe-area-inset-top)) + 100px);text-align:center;pointer-events:none;display:none;font-weight:800;font-size:clamp(14px,3.8vw,20px);color:#fff;text-shadow:0 2px 0 #10203a,0 0 6px #10203a}
+#lv-bar{position:fixed;z-index:8;left:0;right:0;top:calc(max(8px,env(safe-area-inset-top)) + 100px);text-align:center;pointer-events:none;display:none;font-weight:800;font-size:clamp(14px,3.8vw,20px);line-height:1.35;color:#fff}
+#lv-bar span{display:inline-block;max-width:92vw;background:rgba(16,32,58,.86);border:2px solid #ffd23f;border-radius:16px;padding:3px 14px}
 #lv-bar b{color:#ffd23f}
+#lv-bar i{font-style:normal;color:#8be9ff}
 @media (min-aspect-ratio:1/1){#lv-bar{top:calc(max(8px,env(safe-area-inset-top)) + 46px)}}
 #lv-menu{position:fixed;z-index:9;display:none;left:max(14px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 62px)}
 @media (min-aspect-ratio:1/1){#lv-menu{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 62px)}}
@@ -80,7 +82,7 @@ function free() { run = null; cur = null; mapEl.classList.add('hide'); barEl.sty
 function bar() {
   if (!cur) return;
   const goalsTxt = cur.streak ? 'هدفين ورا بعض' : `${AR(run.goals)}/${AR(cur.need)} أهداف`;
-  barEl.innerHTML = `المستوى <b>${AR(cur.id)}</b>: ${cur.goal}<br>${goalsTxt} · محاولات <b>${AR(run.shots)}/${AR(cur.tries)}</b>`;
+  barEl.innerHTML = `<span>المستوى <b>${AR(cur.id)}</b>: ${cur.goal}<br><i>${goalsTxt}</i> · محاولات <b>${AR(run.shots)}/${AR(cur.tries)}</b></span>`;
 }
 function start(id) {
   cur = DATA.levels.find((l) => l.id === id); sv.cur = id; persist();
