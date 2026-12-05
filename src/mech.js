@@ -32,6 +32,24 @@ export function initMech({ scene, ball, state, s2, GOAL_Z, say }) {
     frames.visible = wins.length > 0;
   }
 
+  // level 19: a teammate on the right. First swipe (toward him) = a pass; he gives it back; second swipe shoots.
+  const mate = new THREE.Group(); mate.visible = false; scene.add(mate);
+  {
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.7, 6, 12), new THREE.MeshBasicMaterial({ color: 0x2fa8ff }));
+    body.position.y = 1.0; mate.add(body);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10), new THREE.MeshBasicMaterial({ color: 0xe8b890 }));
+    head.position.y = 1.8; mate.add(head);
+    const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.55, 12), new THREE.MeshBasicMaterial({ color: 0x1b5fa8 }));
+    legs.position.y = 0.3; mate.add(legs);
+    mate.position.set(3.6, 0, -16);
+  }
+  let passed = false, pass = null;
+  const START = { x: 0, y: 0.25, z: -12 };
+  function setNote() {
+    if (mode !== 'pass') return;
+    note.textContent = passed ? 'الخطوة 2: الآن سدّد!' : 'الخطوة 1: مرّر لزميلك (اسحب نحو اليمين)';
+    note.style.display = 'block';
+  }
   function set(m) {
     mode = m || null; t = 0; wind = 0;
     ball.linearDamping = 0.06;
@@ -41,10 +59,12 @@ export function initMech({ scene, ball, state, s2, GOAL_Z, say }) {
     if (mode === 'smallgoal') setWins([{ w: 2.2, cx: () => Math.sin(t * 0.9) * 2.4 }]);
     if (mode === 'twogoals') setWins([{ w: 1.7, cx: () => -2.3 }, { w: 1.7, cx: () => 2.3 }]);
     if (mode === 'rain') { rain.style.display = 'block'; ball.linearDamping = 0.02; }
+    mate.visible = mode === 'pass'; passed = false; pass = null;
     if (mode === 'longshot') { note.textContent = 'اضرب الكرة بقوة!'; note.style.display = 'block'; }
-    newShot();
+    newShot(); setNote();
   }
   function newShot() {
+    passed = false; setNote();
     state.winHit = undefined;
     if (mode === 'wind') wind = (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.4);
     else if (mode === 'rain') wind = (Math.random() < 0.5 ? -1 : 1) * 0.35;
@@ -55,6 +75,15 @@ export function initMech({ scene, ball, state, s2, GOAL_Z, say }) {
   function fixed(dt) {
     if (!mode) return;
     t += dt;
+    if (pass) {
+      pass.t += dt;
+      const T = pass.t, a = T < 0.7 ? T / 0.7 : T < 1.0 ? 1 : T < 1.7 ? 1 - (T - 1.0) / 0.7 : 0;
+      const e = a * a * (3 - 2 * a);
+      ball.position.set(START.x + (3.3 - START.x) * e, START.y + Math.sin(Math.PI * e) * 0.5, START.z + (-15.6 - START.z) * e);
+      ball.velocity.setZero(); ball.angularVelocity.set(0, 0, 0);
+      if (T >= 1.7) { pass = null; passed = true; state.phase = 'ready'; lastPhase = 'ready'; setNote(); }
+      return;
+    }
     if (state.phase === 'ready' && lastPhase !== 'ready') newShot();
     lastPhase = state.phase;
     if (wind && state.phase === 'flying') ball.applyForce(new CANNON.Vec3(wind, 0, 0));
@@ -67,6 +96,12 @@ export function initMech({ scene, ball, state, s2, GOAL_Z, say }) {
   }
   return {
     set, fixed,
+    // called by main.js at the start of every swipe. true = this swipe was only the pass.
+    onSwipe(sh) {
+      if (mode !== 'pass' || passed || pass) return false;
+      if (sh.target > 1.0) { pass = { t: 0 }; state.phase = 'passing'; note.textContent = 'ممتاز! زميلك يرجّعها لك...'; return true; }
+      say('مرّر لزميلك على اليمين!', true); return true;
+    },
     // can this goal count? (called at the end of a shot)
     allows(scored, shot) {
       if (!mode || !scored) return true;
