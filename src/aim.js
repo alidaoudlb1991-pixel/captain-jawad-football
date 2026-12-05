@@ -44,6 +44,8 @@ export function landingX(yaw, spd, loft, spinY) {
 const CAM_NOW = { pos: [0, 2.7, -0.5], look: [0, 1.1, -24] };
 const CAM_STEP2 = { pos: [0, 2.6, -4.2], look: [0, 1.3, -24] };
 let ZOOM = 1;
+let CURVE_GAIN = 1;
+export function setCurveGain(g) { CURVE_GAIN = g; }   // curve sensitivity from the settings panel (1 = default)
 export function setZoom(z) { ZOOM = z; }   // zoom narrows the field of view: tan(fov/2) / zoom
 function xPerTan(cam, W, H) {
   const fov = (W / H < 1 ? 75 : 55) * Math.PI / 180, asp = W / H, t = Math.tan(fov / 2) / ZOOM;
@@ -73,16 +75,16 @@ export function computeShot(p, W, H) {
   const early = n >= 5 ? ang(a, at(0.45)) : chord;
   const late = n >= 5 ? ang(at(0.55), b) : chord;
   const curveRaw = late - early;                              // positive = the swipe bends to the right
-  const dead = 0.12;                                          // small wobbles of a child's finger do not count
+  const dead = 0.07;                                          // small wobbles of a child's finger do not count
   const c = Math.abs(curveRaw) < dead ? 0 : curveRaw - Math.sign(curveRaw) * dead;
-  const curve = clamp(c / 0.8, -1, 1);
+  const curve = clamp(c / 0.8 * 1.8 * CURVE_GAIN, -1, 1);   // more responsive than before (was c / 0.8)
   const speed = chordLen / dur;
   const power = clamp(0.65 * clamp(chordLen / 0.6, 0, 1) + 0.35 * clamp(speed / 3, 0, 1), 0.3, 1);
   // height: a long swipe lifts the ball even when slow; a fast swipe adds some more
   const lift = clamp(0.7 * clamp(chordLen / 0.55, 0, 1) + 0.3 * clamp(speed / 3, 0, 1), 0, 1);
   const loft = 0.05 + 0.125 * lift;
   const spd = 19 + power * 14;
-  const spinY = -curve * 45;
+  const spinY = -curve * 120;
   // where the ball should land on the goal line: finger direction, a little forgiving (45 deg swipe = just past the post)
   // a finger that ends on a spot of the pitch sends the ball there (a bit forgiving: x1.2)
   let target = clamp(1.2 * xPerTan(CAM_NOW, W, H) * Math.tan(clamp(chord, -1.3, 1.3)), -14, 14);
