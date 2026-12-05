@@ -214,13 +214,19 @@ netGroup.add(netPlane(GOAL_W, GOAL_D, 44, 12, (l) => { l.rotation.x = Math.PI / 
 
 // ---------- surroundings: ad boards, stands, crowd, trees, flags ----------
 function boardTexture(text, bg, fg) {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = bg; g.fillRect(0, 0, 512, 128);
-  g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(0, 0, 512, 14);
-  g.fillStyle = fg; g.font = '800 70px Cairo, Tahoma, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
-  g.fillText(text, 256, 70);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  const draw = () => {
+    g.fillStyle = bg; g.fillRect(0, 0, 1024, 256);
+    g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(0, 0, 1024, 28);
+    g.fillStyle = fg; g.font = '800 130px Cairo, Tahoma, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
+    g.fillText(text, 512, 142, 940);
+  };
+  draw();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  // draw again once the Cairo font is ready, so the writing is never the plain fallback font
+  if (document.fonts && document.fonts.load) document.fonts.load('800 130px Cairo', text).then(() => { draw(); t.needsUpdate = true; }).catch(() => {});
+  return t;
 }
 const boardDefs = [['عصير البرق', '#ff8a3d', '#fff'], ['حلويات الشمس', '#4fc3f7', '#fff'], ['مطعم الحارة', '#ffd23f', '#1d2740'], ['بقالة النجوم', '#5bd16b', '#fff'], ['ألوان الفرح', '#ff9ecb', '#1d2740']];
 const boardsRoot = new THREE.Group(); scene.add(boardsRoot);
@@ -658,7 +664,9 @@ function frame() {
   const follow = state.phase === 'ready' ? 0 : 0.25;
   const camGoal = CAM_POS.clone().add(new THREE.Vector3(ball.position.x * 0.2 * follow * 4, 0, 0));
   camera.position.lerp(camGoal, 0.08);
-  tmpV.copy(target).lerp(ball.position, follow);
+  // the look point follows the ball only inside a small box, so a wild shot never swings the camera away from the goal
+  tmpV.set(Math.max(-7, Math.min(7, ball.position.x)), Math.max(0, Math.min(4, ball.position.y)), Math.max(-30, Math.min(-8, ball.position.z)));
+  tmpV.copy(target).lerp(tmpV, follow);
   camera.lookAt(tmpV);
   composer.render();
   requestAnimationFrame(frame);
