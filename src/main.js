@@ -1,6 +1,7 @@
 import './fonts.css';
 import './start.js';
 import { coachSay } from './coach.js';
+import './settings.js';
 import { initLevels } from './levels.js';
 import { initMech } from './mech.js';
 import { initWorldLook } from './worldlook.js';
