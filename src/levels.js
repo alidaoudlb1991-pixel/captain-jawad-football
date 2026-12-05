@@ -1,10 +1,10 @@
 // Step 4: the level system. Data in levels.json. This file only talks to the game through a few hooks (see main.js).
 import DATA from './levels.json';
 import { portraitHTML } from './portrait.js';
-import { shop, openShop, openSkills, titleFor } from './shop.js';
+import { shop, openShop, openSkills, openPage, titleFor } from './shop.js';
 
 const KEY = 'cj_levels';
-const load = () => { try { return Object.assign({ v: 1, stars: {}, cur: 1 }, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return { v: 1, stars: {}, cur: 1 }; } };
+const load = () => { try { return Object.assign({ v: 1, stars: {}, cur: 1, stat: { goals: 0, curved: 0 } }, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return { v: 1, stars: {}, cur: 1, stat: { goals: 0, curved: 0 } }; } };
 const sv = load();
 const persist = () => localStorage.setItem(KEY, JSON.stringify(sv));
 const total = () => Object.values(sv.stars).reduce((a, b) => a + b, 0);
@@ -58,9 +58,18 @@ endEl.classList.add('hide'); menuBtn.className = 'lv-btn'; menuBtn.textContent =
 let hooks = null, cur = null, run = null;
 
 function nodePos(i) { const xs = [16, 38, 62, 84, 62]; return [xs[i] ?? 50, 0]; }
+function cabinet() {
+  const st = sv.stat || { goals: 0, curved: 0 };
+  const cups = DATA.worlds.map((w) => { const lv = DATA.levels.filter((l) => l.world === w.id); return { name: w.name, color: w.color, got: lv.every((l) => (sv.stars[l.id] || 0) >= 1) }; });
+  const best3 = Object.values(sv.stars).some((n) => n >= 3);
+  const medals = [['أول هدف', st.goals >= 1], ['٥٠ هدف', st.goals >= 50], ['١٠ أهداف ملفوفة', st.curved >= 10], ['٣٠ نجمة', total() >= 30], ['٣ نجوم في مستوى', best3]];
+  const cupHtml = cups.map((c) => `<div style="text-align:center;opacity:${c.got ? 1 : .35}"><div style="font-size:42px;filter:${c.got ? 'none' : 'grayscale(1)'}">🏆</div><div style="font-weight:800;font-size:13px;color:${'#23324a'}">${c.name}</div></div>`).join('');
+  const medHtml = medals.map(([n, g]) => `<div style="display:flex;align-items:center;gap:10px;margin:6px 0;opacity:${g ? 1 : .4}"><div style="width:38px;height:38px;border-radius:50%;border:3px solid #23324a;background:${g ? 'radial-gradient(circle at 35% 30%,#fff3a0,#ffc21a 60%,#d98c00)' : '#cfd8e3'};display:flex;align-items:center;justify-content:center;font-weight:800">${g ? '★' : ''}</div><b>${n}</b>${g ? '' : '<span style="margin-inline-start:auto;font-size:.85em">لسه</span>'}</div>`).join('');
+  return `<h1>خزانة الكؤوس</h1><div style="max-width:520px;margin:0 auto;background:#fff;border:3px solid #23324a;border-radius:20px;padding:12px 16px;box-shadow:0 4px 0 #23324a"><b>كأس لكل عالم تكمله (تفوز بكل مستوياته)</b><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0">${cupHtml}</div><b>الميداليات</b>${medHtml}<div style="margin-top:8px;font-size:.9em;font-weight:700">أهدافك: ${AR(st.goals)} · الملفوفة: ${AR(st.curved)}</div></div>`;
+}
 function renderMap() {
   const pts = [[84, 70], [66, 36], [44, 66], [24, 30], [12, 68]];   // the road starts on the right (Arabic reads right to left)
-  let h = `<h1>خريطة كابتن جواد</h1><div class="cj-card">${portraitHTML(68)}<div><b>كابتن جواد</b><span style="display:block;color:#23324a">${titleFor(total())}</span><span>المستوى ${AR(sv.cur)} · النجوم ${AR(total())} من ${AR(DATA.levels.length * 3)}</span><span style="display:block;color:#23324a"><i class="cn"></i> ${AR(shop.coins())}</span></div><div style="margin-inline-start:auto;display:flex;flex-direction:column;gap:6px"><button class="lv-btn" id="lv-shop">المتجر</button><button class="lv-btn" id="lv-skills">المهارات</button></div></div>`;
+  let h = `<h1>خريطة كابتن جواد</h1><div class="cj-card">${portraitHTML(68)}<div><b>كابتن جواد</b><span style="display:block;color:#23324a">${titleFor(total())}</span><span>المستوى ${AR(sv.cur)} · النجوم ${AR(total())} من ${AR(DATA.levels.length * 3)}</span><span style="display:block;color:#23324a"><i class="cn"></i> ${AR(shop.coins())}</span></div><div style="margin-inline-start:auto;display:flex;flex-direction:column;gap:6px"><button class="lv-btn" id="lv-shop">المتجر</button><button class="lv-btn" id="lv-skills">المهارات</button><button class="lv-btn" id="lv-cups">الكؤوس</button></div></div>`;
   const worlds = DATA.worlds.map((w) => w.id).reverse();
   for (const wid of worlds) {
     const w = DATA.worlds[wid - 1], open = worldOpen(wid), lv = DATA.levels.filter((l) => l.world === wid);
@@ -78,6 +87,7 @@ function renderMap() {
   mapEl.querySelectorAll('.lv-n:not(.off)').forEach((b) => b.addEventListener('click', () => start(+b.dataset.l)));
   mapEl.querySelector('#lv-free').addEventListener('click', free);
   mapEl.querySelector('#lv-shop').addEventListener('click', () => openShop(renderMap));
+  mapEl.querySelector('#lv-cups').addEventListener('click', () => openPage(cabinet(), renderMap));
   mapEl.querySelector('#lv-skills').addEventListener('click', () => openSkills(renderMap, total()));
   const c = mapEl.querySelector('.lv-n.cur'); if (c) mapEl.scrollTop = Math.max(0, c.parentElement.parentElement.offsetTop - 80);
 }
@@ -130,6 +140,7 @@ export function initLevels(h) {
   // called by main.js at the end of every shot
   return {
     onShot(scored, cross, shot, corner) {
+      if (scored) { sv.stat = sv.stat || { goals: 0, curved: 0 }; sv.stat.goals++; if (shot && Math.abs(shot.curve || 0) > 0.35) sv.stat.curved++; persist(); }
       if (!cur || !run || run.over) return;
       run.shots++;
       let ok = scored && hooks.allows(scored, shot);
