@@ -1,5 +1,6 @@
 // Step 4: the level system. Data in levels.json. This file only talks to the game through a few hooks (see main.js).
 import DATA from './levels.json';
+import { portraitHTML } from './portrait.js';
 
 const KEY = 'cj_levels';
 const load = () => { try { return Object.assign({ v: 1, stars: {}, cur: 1 }, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return { v: 1, stars: {}, cur: 1 }; } };
@@ -58,7 +59,7 @@ let hooks = null, cur = null, run = null;
 function nodePos(i) { const xs = [16, 38, 62, 84, 62]; return [xs[i] ?? 50, 0]; }
 function renderMap() {
   const pts = [[84, 70], [66, 36], [44, 66], [24, 30], [12, 68]];   // the road starts on the right (Arabic reads right to left)
-  let h = `<h1>خريطة كابتن جواد</h1><div id="lv-tot">النجوم: ${AR(total())} / ${AR(DATA.levels.length * 3)}</div>`;
+  let h = `<h1>خريطة كابتن جواد</h1><div class="cj-card">${portraitHTML(68)}<div><b>كابتن جواد</b><span>المستوى ${AR(sv.cur)} · النجوم ${AR(total())} من ${AR(DATA.levels.length * 3)}</span></div></div>`;
   const worlds = DATA.worlds.map((w) => w.id).reverse();
   for (const wid of worlds) {
     const w = DATA.worlds[wid - 1], open = worldOpen(wid), lv = DATA.levels.filter((l) => l.world === wid);
@@ -102,7 +103,7 @@ function finish(won) {
   const next = DATA.levels.find((l) => l.id === cur.id + 1);
   const nextOk = won && next && worldOpen(next.world);
   const lockMsg = won && next && !nextOk ? `<p>العالم الجاي يحتاج ${AR(DATA.worlds[next.world - 1].stars)} نجمة. عندك ${AR(total())}.</p>` : '';
-  endEl.innerHTML = `<div class="box"><h3>${won ? 'برافو يا بطل!' : 'قريب! جرّب كمان'}</h3><div class="st">${'★'.repeat(s)}${'☆'.repeat(3 - s)}</div>
+  endEl.innerHTML = `<div class="box"><div style="display:flex;justify-content:center;margin-bottom:6px">${portraitHTML(64)}</div><h3>${won ? 'برافو يا بطل!' : 'قريب! جرّب كمان'}</h3><div class="st">${'★'.repeat(s)}${'☆'.repeat(3 - s)}</div>
   <p>${won ? (s < 3 ? `للنجمة ${s < 2 ? 'الثانية: بأقل من ' + AR(cur.two + 1) + ' محاولات' : 'الثالثة: ' + xtra}` : 'ثلاث نجوم! ممتاز') : `انتهت المحاولات (${AR(cur.tries)})`}</p>${lockMsg}
   <div class="row"><button class="lv-btn" id="le-again">إعادة</button>${nextOk ? '<button class="lv-btn" id="le-next">التالي ◀</button>' : ''}<button class="lv-btn" id="le-map">الخريطة</button></div></div>`;
   setTimeout(() => {
