@@ -1,3 +1,5 @@
+import './fonts.css';
+import './start.js';
 import { initLevels } from './levels.js';
 import { initMech } from './mech.js';
 import { initWorldLook } from './worldlook.js';
