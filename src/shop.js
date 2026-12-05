@@ -1,5 +1,6 @@
 // Step 5: coins, shop and equipment. Play coins only (no real money). Saved in localStorage (cj_shop).
 import { portraitHTML } from './portrait.js';
+import { BOOST } from './aim.js';
 
 export const ITEMS = {
   boots: [
@@ -31,13 +32,25 @@ try { sv = Object.assign(def(), JSON.parse(localStorage.getItem(KEY) || '{}')); 
 const persist = () => localStorage.setItem(KEY, JSON.stringify(sv));
 const AR = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 
+// what the equipped boots really change in the shot (values read by aim.js and step2.js)
+export const STATS = { power: 50, accuracy: 50, curve: 50 };
+export function applyBoost() {
+  const b = sv.eq.boots;
+  BOOST.pow = b === 'b_light' ? 0.12 : 0;
+  BOOST.forgive = b === 'b_falcon' ? 1.4 : 0;
+  BOOST.ring = b === 'b_falcon' ? 0.3 : 0;
+  BOOST.curve = b === 'b_storm' ? 1.4 : 1;
+  STATS.power = b === 'b_light' ? 75 : 50; STATS.accuracy = b === 'b_falcon' ? 80 : 50; STATS.curve = b === 'b_storm' ? 78 : 50;
+}
+export const TITLES = [[0, 'مبتدئ'], [5, 'نجم الحارة'], [12, 'هداف المدينة'], [20, 'نجم الوطن'], [30, 'أسطورة'], [45, 'بطل العالم']];
+export const titleFor = (stars) => TITLES.filter(([n]) => stars >= n).pop()[1];
 export const shop = {
   coins: () => sv.coins,
   add(n) { sv.coins += n; persist(); },
   owned: (id) => sv.owned.includes(id),
   equipped: (kind) => ALL.find((i) => i.id === sv.eq[kind]) || null,
   buy(id) { const it = ALL.find((i) => i.id === id); if (!it || sv.owned.includes(id) || sv.coins < it.price) return false; sv.coins -= it.price; sv.owned.push(id); persist(); return true; },
-  equip(kind, id) { if (!sv.owned.includes(id)) return; sv.eq[kind] = sv.eq[kind] === id && kind === 'boots' ? null : id; persist(); },
+  equip(kind, id) { if (!sv.owned.includes(id)) return; sv.eq[kind] = sv.eq[kind] === id && kind === 'boots' ? null : id; persist(); applyBoost(); },
   listeners: [],
 };
 
@@ -90,4 +103,17 @@ function render() {
   root.querySelectorAll('[data-eq]').forEach((b) => b.addEventListener('click', () => { shop.equip(tab, b.dataset.eq); render(); }));
   root.querySelector('#sh-back').addEventListener('click', () => { root.classList.add('hide'); if (onClose) onClose(); });
 }
+export function openSkills(cb, stars) {
+  applyBoost();
+  const boots = shop.equipped('boots');
+  const bar = (n, v, c) => `<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-weight:800"><span>${n}</span><span>${AR(v)}٪</span></div><div style="height:20px;border:3px solid #23324a;border-radius:12px;background:#e6edf5;overflow:hidden"><div style="width:${v}%;height:100%;background:${c}"></div></div></div>`;
+  const nxt = TITLES.find(([n]) => n > stars);
+  root.innerHTML = `<h1>مهارات كابتن جواد</h1><div style="max-width:520px;margin:0 auto;background:#fff;border:3px solid #23324a;border-radius:20px;padding:12px 16px;box-shadow:0 4px 0 #23324a">
+  <div style="display:flex;align-items:center;gap:12px">${portraitHTML(84)}<div><b style="font:400 clamp(22px,6.5vw,30px) 'Lalezar','Cairo',sans-serif">كابتن جواد</b><div style="font-weight:800;color:#e07b00">اللقب: ${titleFor(stars)}</div><div style="font-weight:700;font-size:.9em">النجوم: ${AR(stars)}${nxt ? ` · اللقب الجاي عند ${AR(nxt[0])} نجمة` : ''}</div></div></div>
+  ${bar('القوة', STATS.power, '#ff7a1a')}${bar('الدقة', STATS.accuracy, '#3cc15a')}${bar('اللفّة', STATS.curve, '#9b5de5')}
+  <div style="font-weight:700;margin-top:6px">${boots ? 'لابس: ' + boots.name + ' (' + boots.note + ')' : 'ما لابس حذاء مميز. اشترِ حذاء من المتجر لتقوّي مهارة.'}</div></div><button class="sh-back" id="sh-back">رجوع للخريطة</button>`;
+  root.querySelector('#sh-back').addEventListener('click', () => { root.classList.add('hide'); if (cb) cb(); });
+  root.classList.remove('hide'); root.scrollTop = 0;
+}
+applyBoost();
 export function openShop(cb) { onClose = cb; render(); root.classList.remove('hide'); root.scrollTop = 0; }
