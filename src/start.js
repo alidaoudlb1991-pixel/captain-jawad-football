@@ -16,6 +16,7 @@ css.textContent = `
 .btn{padding:10px 28px !important;font-size:clamp(18px,3.6vw,26px) !important;background:linear-gradient(#ffb066,#ff8a3d) !important;border-radius:24px !important;min-height:48px}
 .lv-btn{min-height:46px;padding:9px 20px !important;font-size:clamp(16px,4.4vw,22px) !important}
 @media (max-aspect-ratio:1/1){.btn{padding:8px 14px !important;font-size:16px !important}#cfgBtn{padding:8px 12px !important;font-size:16px !important}#lv-menu{bottom:max(14px,env(safe-area-inset-bottom)) !important;padding:8px 12px !important;font-size:16px !important}}
+@media (min-aspect-ratio:1/1){#lv-menu{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 84px) !important}}
 `;
 document.head.appendChild(css);
 const el = document.createElement('div');
