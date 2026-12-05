@@ -1,4 +1,4 @@
-// Graphics extras: grass tufts, sun glow, dust, sparkles, flash, and a simple quality switch.
+// Graphics extras: sun glow, dust, sparkles, flash, and a simple quality switch.
 // Nothing here touches aiming or physics.
 import * as THREE from 'three';
 import { COLORS } from './colors.js';
@@ -9,26 +9,6 @@ export function initLook(ctx) {
   let saved = localStorage.getItem('cj_quality') || 'auto';
   if (q === 'high' || q === 'low') saved = q;
   let level = saved === 'low' ? 'low' : 'high';
-
-  // ----- grass tufts near the camera (one draw call) -----
-  const N = 1100;
-  const blade = new THREE.ConeGeometry(0.035, 0.14, 3, 1); blade.translate(0, 0.07, 0);
-  const tufts = new THREE.InstancedMesh(blade, new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap: ctx.gradientMap }), N);
-  const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), ax = new THREE.Vector3(0, 1, 0);
-  const g1 = new THREE.Color(COLORS.grassLight).multiplyScalar(1.05), g2 = new THREE.Color(0x2f9a3c);
-  let n = 0, guard = 0;
-  while (n < N && guard++ < 20000) {
-    const x = (Math.random() - 0.5) * 26, z = -2 - Math.random() * 13;
-    if (Math.hypot(x, z + 12) < 1.4) continue;             // keep the spot under the ball clean
-    ps.set(x, 0, z);
-    qt.setFromAxisAngle(ax, Math.random() * 6.28);
-    const s = 0.6 + Math.random() * 0.7; sc.set(s, s * (0.7 + Math.random() * 0.8), s);
-    m4.compose(ps, qt, sc); tufts.setMatrixAt(n, m4);
-    tufts.setColorAt(n, Math.random() > 0.5 ? g1 : g2);
-    n++;
-  }
-  tufts.count = n; tufts.instanceMatrix.needsUpdate = true; if (tufts.instanceColor) tufts.instanceColor.needsUpdate = true;
-  scene.add(tufts);
 
   // ----- warm sun glow low on the horizon -----
   {
@@ -69,7 +49,6 @@ export function initLook(ctx) {
   function apply() {
     const hi = level === 'high';
     sun.castShadow = hi;
-    tufts.visible = hi;
     document.body.classList.toggle('lowfx', !hi);
     window.dispatchEvent(new Event('cjquality'));
     const b = document.getElementById('qBtn');
