@@ -37,6 +37,17 @@
   #panel button.on { background:var(--yellow); }
   #panel .seg { display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end; }
   #panel #wallN { min-width:22px; text-align:center; }
+  /* look: soft vignette, goal flash, glossy chips */
+  #vignette { position:fixed; inset:0; pointer-events:none; background:radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 55%, rgba(10,30,60,.28) 100%); z-index:4; }
+  #flash { position:fixed; inset:0; pointer-events:none; background:radial-gradient(circle at 50% 40%, rgba(255,255,255,.85), rgba(255,230,150,.35) 60%, rgba(255,255,255,0)); opacity:0; z-index:6; }
+  #flash.go { animation:flash .55s ease-out; }
+  @keyframes flash { 0% { opacity:.9; } 100% { opacity:0; } }
+  .lowfx #vignette { display:none; }
+  .chip { background:linear-gradient(#ffffff,#e8f1ff) !important; box-shadow:0 3px 0 var(--ink), inset 0 2px 0 rgba(255,255,255,.9) !important; }
+  .btn { background:linear-gradient(#ffe270,#ffc82a) !important; box-shadow:0 5px 0 var(--ink), inset 0 2px 0 rgba(255,255,255,.7) !important; }
+  .btn:active { box-shadow:0 1px 0 var(--ink), inset 0 2px 0 rgba(255,255,255,.5) !important; }
+  #cfg { background:linear-gradient(#ffffff,#e8f1ff) !important; box-shadow:0 5px 0 var(--ink), inset 0 2px 0 #fff !important; }
+  #goal.show:not(.miss) { filter:drop-shadow(0 0 18px rgba(255,210,63,.9)); }
   #goal { position:absolute; inset:0; display:flex; align-items:flex-start; padding-top:clamp(90px,17vh,170px); justify-content:center; font-family:'Lalezar','Cairo',sans-serif; font-size:clamp(60px,16vw,150px); color:var(--yellow); -webkit-text-stroke:4px var(--ink); paint-order:stroke fill; text-shadow:0 8px 0 var(--ink); opacity:0; transform:scale(.3) rotate(-6deg); pointer-events:none; }
   #goal.show { animation:pop 1.6s cubic-bezier(.2,1.6,.4,1) forwards; }
   @media (max-height:500px) { #goal { padding-top:56px; font-size:clamp(50px,24vh,110px); } }
@@ -45,6 +56,8 @@
 </style>
 </head>
 <body>
+<div id="vignette"></div>
+<div id="flash"></div>
 <div id="hud">
   <div id="top">
     <div class="title">مغامرة كابتن جواد</div>
@@ -57,6 +70,7 @@
     <div class="row"><span>الحارس</span><span class="seg"><button data-keeper="0">إيقاف</button><button data-keeper="1">بطيء</button><button data-keeper="2">عادي</button><button data-keeper="3">سريع</button></span></div>
     <div class="row"><span>الجدار</span><span class="seg"><button id="wallMinus">−</button><b id="wallN">3</b><button id="wallPlus">+</button></span></div>
     <div class="row"><span>الأقماع</span><span class="seg"><button id="conesBtn">شغّال</button></span></div>
+    <div class="row"><span>الجودة</span><span class="seg"><button id="qBtn">تلقائي</button></span></div>
     <div class="row"><button id="demoBtn" style="width:100%">المرحلة التجريبية (الكل)</button></div>
   </div>
   <button id="cfg" class="ui">⚙ الإعدادات</button>
