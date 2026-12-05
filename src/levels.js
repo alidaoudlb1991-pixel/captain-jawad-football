@@ -1,0 +1,138 @@
+// Step 4: the level system. Data in levels.json. This file only talks to the game through a few hooks (see main.js).
+import DATA from './levels.json';
+
+const KEY = 'cj_levels';
+const load = () => { try { return Object.assign({ v: 1, stars: {}, cur: 1 }, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { return { v: 1, stars: {}, cur: 1 }; } };
+const sv = load();
+const persist = () => localStorage.setItem(KEY, JSON.stringify(sv));
+const total = () => Object.values(sv.stars).reduce((a, b) => a + b, 0);
+const worldOpen = (w) => total() >= DATA.worlds[w - 1].stars;
+const levelOpen = (l) => worldOpen(l.world) && (l.id === 1 || (sv.stars[l.id - 1] || 0) >= 1 || (sv.stars[l.id] || 0) >= 1);
+const AR = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+
+const css = document.createElement('style');
+css.textContent = `
+#lv-map,#lv-end{position:fixed;inset:0;z-index:50;font-family:'Cairo',system-ui,sans-serif;direction:rtl;color:#23324a}
+#lv-map{background:linear-gradient(#6fc7f5,#cdeeff);overflow-y:auto;overflow-x:hidden;touch-action:pan-y;padding:max(10px,env(safe-area-inset-top)) 12px 90px}
+#lv-map.hide,#lv-end.hide{display:none}
+#lv-map h1{margin:6px 0 2px;text-align:center;font:400 clamp(26px,8vw,44px) 'Lalezar','Cairo',sans-serif;color:#fff;-webkit-text-stroke:2px #1d2b3a;text-shadow:0 3px 0 #1d2b3a}
+#lv-tot{text-align:center;font-weight:800;margin-bottom:8px}
+.lv-w{position:relative;border:3px solid #23324a;border-radius:22px;margin:0 auto 14px;max-width:520px;padding:8px 8px 4px;box-shadow:0 5px 0 #23324a}
+.lv-w h2{margin:0 0 2px;font:400 clamp(20px,5.6vw,28px) 'Lalezar','Cairo',sans-serif;color:#fff;-webkit-text-stroke:1.5px #1d2b3a;text-shadow:0 2px 0 #1d2b3a}
+.lv-w svg{display:block;width:100%;height:auto}
+.lv-w.locked{filter:grayscale(.85) brightness(.85)}
+.lv-lock{position:absolute;inset:34px 0 0;display:flex;align-items:center;justify-content:center;font:800 clamp(16px,4.6vw,22px) 'Cairo',sans-serif;color:#fff;text-shadow:0 2px 0 #1d2b3a;background:rgba(20,30,50,.35);border-radius:0 0 18px 18px}
+.lv-n{position:absolute;width:15%;aspect-ratio:1;transform:translate(-50%,-50%);border:3px solid #23324a;border-radius:50%;background:#fff;font:800 clamp(14px,4.2vw,22px) 'Cairo',sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;box-shadow:0 3px 0 #23324a;touch-action:manipulation}
+.lv-n small{font-size:.55em;color:#e8a100;letter-spacing:-1px;min-height:.9em}
+.lv-n.cur{background:#ffd23f;animation:lvb 1s infinite alternate}
+.lv-n.off{background:#c9d3de;color:#7b8794}
+@keyframes lvb{to{transform:translate(-50%,-58%)}}
+.lv-hero{position:absolute;width:11%;aspect-ratio:1;transform:translate(-50%,-185%);background:#ff3b30;border:3px solid #23324a;border-radius:50%;color:#fff;font:800 clamp(12px,3.6vw,18px) 'Cairo',sans-serif;display:flex;align-items:center;justify-content:center;pointer-events:none;box-shadow:0 3px 0 #23324a}
+.lv-btn{pointer-events:auto;border:3px solid #23324a;background:linear-gradient(#ffe270,#ffc82a);color:#23324a;border-radius:16px;padding:6px 16px;font:800 clamp(14px,4vw,20px) 'Cairo',sans-serif;box-shadow:0 4px 0 #23324a;touch-action:manipulation}
+#lv-free{display:block;margin:0 auto}
+#lv-bar{position:fixed;z-index:8;left:0;right:0;top:calc(max(8px,env(safe-area-inset-top)) + 100px);text-align:center;pointer-events:none;display:none;font-weight:800;font-size:clamp(14px,3.8vw,20px);color:#fff;text-shadow:0 2px 0 #10203a,0 0 6px #10203a}
+#lv-bar b{color:#ffd23f}
+@media (min-aspect-ratio:1/1){#lv-bar{top:calc(max(8px,env(safe-area-inset-top)) + 46px)}}
+#lv-menu{position:fixed;z-index:9;display:none;left:max(14px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 62px)}
+@media (min-aspect-ratio:1/1){#lv-menu{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 62px)}}
+#lv-end{background:rgba(16,32,58,.72);display:flex;align-items:center;justify-content:center}
+#lv-end .box{background:#fff;border:4px solid #23324a;border-radius:26px;padding:16px 18px;width:min(86vw,380px);text-align:center;box-shadow:0 6px 0 #23324a}
+#lv-end h3{margin:0;font:400 clamp(28px,8vw,40px) 'Lalezar','Cairo',sans-serif}
+#lv-end .st{font-size:clamp(36px,11vw,54px);letter-spacing:4px;color:#ffb800;text-shadow:0 3px 0 #23324a}
+#lv-end p{margin:4px 0 10px;font-weight:800}
+#lv-end .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+`;
+document.head.appendChild(css);
+
+const el = (tag, id, parent = document.body) => { const e = document.createElement(tag); if (id) e.id = id; parent.appendChild(e); return e; };
+const stop = (e) => { e.stopPropagation(); };
+const mapEl = el('div', 'lv-map'), endEl = el('div', 'lv-end'), barEl = el('div', 'lv-bar'), menuBtn = el('button', 'lv-menu');
+endEl.classList.add('hide'); menuBtn.className = 'lv-btn'; menuBtn.textContent = '🗺 الخريطة'; menuBtn.id = 'lv-menu';
+['pointerdown', 'pointerup', 'touchstart', 'mousedown'].forEach((t) => { mapEl.addEventListener(t, stop); endEl.addEventListener(t, stop); menuBtn.addEventListener(t, stop); });
+
+let hooks = null, cur = null, run = null;
+
+function nodePos(i) { const xs = [16, 38, 62, 84, 62]; return [xs[i] ?? 50, 0]; }
+function renderMap() {
+  const pts = [[84, 70], [66, 36], [44, 66], [24, 30], [12, 68]];   // the road starts on the right (Arabic reads right to left)
+  let h = `<h1>خريطة كابتن جواد</h1><div id="lv-tot">النجوم: ${AR(total())} / ${AR(DATA.levels.length * 3)}</div>`;
+  const worlds = DATA.worlds.map((w) => w.id).reverse();
+  for (const wid of worlds) {
+    const w = DATA.worlds[wid - 1], open = worldOpen(wid), lv = DATA.levels.filter((l) => l.world === wid);
+    const path = pts.map((p) => p.join(',')).join(' ');
+    h += `<div class="lv-w${open ? '' : ' locked'}" style="background:linear-gradient(${w.color},#fff8)"><h2>${wid}. ${w.name}</h2><div style="position:relative"><svg viewBox="0 0 100 100" preserveAspectRatio="none" style="aspect-ratio:100/52"><polyline points="${path}" fill="none" stroke="#23324a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" style="stroke-width:14px"/><polyline points="${path}" fill="none" stroke="#f3e2b3" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" style="stroke-width:8px" vector-effect="non-scaling-stroke" stroke-dasharray="1 0"/></svg>`;
+    lv.forEach((l, i) => {
+      const s = sv.stars[l.id] || 0, ok = open && levelOpen(l), isCur = ok && l.id === sv.cur;
+      h += `<button class="lv-n${isCur ? ' cur' : ''}${ok ? '' : ' off'}" data-l="${l.id}" style="left:${pts[i][0]}%;top:${pts[i][1]}%">${AR(l.id)}<small>${'★'.repeat(s)}${'☆'.repeat(ok ? 3 - s : 0)}</small></button>`;
+      if (isCur) h += `<div class="lv-hero" style="left:${pts[i][0]}%;top:${pts[i][1]}%">١٠</div>`;
+    });
+    h += `</div>${open ? '' : `<div class="lv-lock">🔒 تحتاج ${AR(w.stars)} نجمة</div>`}</div>`;
+  }
+  h += `<button class="lv-btn" id="lv-free">لعب حر (بدون مستويات)</button>`;
+  mapEl.innerHTML = h;
+  mapEl.querySelectorAll('.lv-n:not(.off)').forEach((b) => b.addEventListener('click', () => start(+b.dataset.l)));
+  mapEl.querySelector('#lv-free').addEventListener('click', free);
+  const c = mapEl.querySelector('.lv-n.cur'); if (c) mapEl.scrollTop = Math.max(0, c.parentElement.parentElement.offsetTop - 80);
+}
+function showMap() { run = null; cur = null; barEl.style.display = 'none'; menuBtn.style.display = 'none'; endEl.classList.add('hide'); renderMap(); mapEl.classList.remove('hide'); }
+function free() { run = null; cur = null; mapEl.classList.add('hide'); barEl.style.display = 'none'; menuBtn.style.display = 'block'; hooks.configure(null); }
+
+function bar() {
+  if (!cur) return;
+  const goalsTxt = cur.streak ? 'هدفين ورا بعض' : `${AR(run.goals)}/${AR(cur.need)} أهداف`;
+  barEl.innerHTML = `المستوى <b>${AR(cur.id)}</b>: ${cur.goal}<br>${goalsTxt} · محاولات <b>${AR(run.shots)}/${AR(cur.tries)}</b>`;
+}
+function start(id) {
+  cur = DATA.levels.find((l) => l.id === id); sv.cur = id; persist();
+  run = { shots: 0, goals: 0, streak: 0, extra: false, over: false };
+  mapEl.classList.add('hide'); endEl.classList.add('hide'); barEl.style.display = 'block'; menuBtn.style.display = 'block';
+  hooks.configure({ keeper: cur.keeper, wall: cur.wall, cones: !!cur.cones }); hooks.restart(); bar();
+}
+function finish(won) {
+  run.over = true;
+  let s = 0;
+  if (won) { s = 1; if (run.shots <= cur.two) s = 2; if (s === 2 && run.extra) s = 3; }
+  const best = Math.max(s, sv.stars[cur.id] || 0);
+  if (won) { sv.stars[cur.id] = best; if (cur.id < DATA.levels.length) sv.cur = Math.max(sv.cur, cur.id + 1); }
+  persist();
+  const xtra = cur.three === 'curve' ? 'سجّل بكرة ملفوفة' : 'سدّد في حلقة الزاوية';
+  const next = DATA.levels.find((l) => l.id === cur.id + 1);
+  const nextOk = won && next && worldOpen(next.world);
+  const lockMsg = won && next && !nextOk ? `<p>العالم الجاي يحتاج ${AR(DATA.worlds[next.world - 1].stars)} نجمة. عندك ${AR(total())}.</p>` : '';
+  endEl.innerHTML = `<div class="box"><h3>${won ? 'برافو يا بطل!' : 'قريب! جرّب كمان'}</h3><div class="st">${'★'.repeat(s)}${'☆'.repeat(3 - s)}</div>
+  <p>${won ? (s < 3 ? `للنجمة ${s < 2 ? 'الثانية: بأقل من ' + AR(cur.two + 1) + ' محاولات' : 'الثالثة: ' + xtra}` : 'ثلاث نجوم! ممتاز') : `انتهت المحاولات (${AR(cur.tries)})`}</p>${lockMsg}
+  <div class="row"><button class="lv-btn" id="le-again">إعادة</button>${nextOk ? '<button class="lv-btn" id="le-next">التالي ◀</button>' : ''}<button class="lv-btn" id="le-map">الخريطة</button></div></div>`;
+  setTimeout(() => {
+    if (!cur) return;
+    endEl.classList.remove('hide');
+    endEl.querySelector('#le-again').addEventListener('click', () => start(cur.id));
+    const n = endEl.querySelector('#le-next'); if (n) n.addEventListener('click', () => start(cur.id + 1));
+    endEl.querySelector('#le-map').addEventListener('click', showMap);
+  }, 1500);
+}
+
+export function initLevels(h) {
+  hooks = h;
+  menuBtn.addEventListener('click', showMap);
+  showMap();
+  // called by main.js at the end of every shot
+  return {
+    onShot(scored, cross, shot, corner) {
+      if (!cur || !run || run.over) return;
+      run.shots++;
+      let ok = scored;
+      const curved = !!shot && Math.abs(shot.curve || 0) > 0.35;
+      if (ok && cur.side && cross) ok = cur.side === 'right' ? cross.x > 0.3 : cross.x < -0.3;
+      if (ok && cur.corner && !corner) ok = false;
+      if (ok && cur.curve && !curved) ok = false;
+      if (ok && cur.mech === 'longshot') ok = true;
+      if (ok) { run.goals++; run.streak++; } else run.streak = 0;
+      if (ok && (curved || corner)) { if (cur.three === 'curve' ? curved : corner) run.extra = true; }
+      bar();
+      const won = cur.streak ? run.streak >= cur.need : run.goals >= cur.need;
+      if (won) finish(true);
+      else if (run.shots >= cur.tries || (!cur.streak && run.goals + (cur.tries - run.shots) < cur.need) || (cur.streak && run.shots >= cur.tries)) finish(false);
+    },
+    active: () => !!cur,
+  };
+}
