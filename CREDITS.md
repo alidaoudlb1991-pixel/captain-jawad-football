@@ -20,3 +20,6 @@
 ## Step 2 (goalkeeper, wall, cones, targets)
 - No new external assets. The funny keeper, the wall players, the cones and the target rings are all built in code from simple shapes (Three.js geometry), with the colors from colors.js.
 - Physics: cannon-es (MIT), already listed above.
+
+## Graphics round 1
+- No new external assets. Grass, sky, clouds, shadows, dust, sparkles, confetti and the sun glow are all made in code (Three.js) and generated textures.
