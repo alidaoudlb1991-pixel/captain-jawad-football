@@ -21,7 +21,7 @@ import { initLook } from './look.js';
 
 // ---------- basic setup ----------
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-const DPR = Math.min(window.devicePixelRatio || 1, 1.5);   // 1.5 keeps it sharp but lighter on phones
+let DPR = Math.min(window.devicePixelRatio || 1, 1.5);   // 1.5 keeps it sharp but lighter on phones; the quality switch can lower it
 renderer.setPixelRatio(DPR);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
@@ -29,6 +29,20 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.98;
 document.body.prepend(renderer.domElement);
+
+// ---------- quality switch (look.js picks the level, we apply the expensive bits here) ----------
+// high: shadows + smoothing (SMAA) + glow + full sharpness. medium: shadows stay, smoothing and glow off,
+// a little less sharp. low: shadows and extras off, sharpest savings. The cartoon look stays in all three.
+const gfx = { composer: null, smaa: null, bloom: null, level: 'high' };
+function setQuality(lv) { gfx.level = lv; applyGfx(); }
+function applyGfx() {
+  if (!gfx.composer) return;   // look.js starts before the composer exists; we sync right after it is built
+  const lv = gfx.level;
+  const d = lv === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, lv === 'medium' ? 1.25 : 1.5);
+  if (d !== DPR) { DPR = d; renderer.setPixelRatio(d); gfx.composer.setPixelRatio(d); onResize(); }
+  gfx.smaa.enabled = lv === 'high';
+  gfx.bloom.enabled = lv !== 'low';
+}
 
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xcdeeff, 70, 170);
@@ -441,7 +455,7 @@ function resetBall() {
   trail.forEach((m) => (m.visible = false));
 }
 resetBall();
-look = initLook({ scene, sun, spawn, ball, ground, state, gradientMap, GOAL_Z });
+look = initLook({ scene, sun, spawn, ball, ground, state, gradientMap, GOAL_Z, setQuality });
 
 s2 = initStep2({ scene, world, ball, state, toon, withOutline, matBall, goal, GOAL_W, GOAL_H, endShot, showMessage });
 window.__s2 = s2;
@@ -744,10 +758,13 @@ function frame() {
 const composer = new EffectComposer(renderer);
 composer.setPixelRatio(DPR);
 composer.addPass(new RenderPass(scene, camera));
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.28, 0.6, 0.92));
+const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.28, 0.6, 0.92);
+composer.addPass(bloom);
 composer.addPass(new OutputPass());
 const smaa = new SMAAPass(window.innerWidth * DPR, window.innerHeight * DPR);
 composer.addPass(smaa);
+gfx.composer = composer; gfx.smaa = smaa; gfx.bloom = bloom;
+applyGfx();
 // ---------- zoom (pinch, mouse wheel, + / - in settings). It only changes the field of view; aim.js reads the same zoom ----------
 const ZOOM_MIN = 0.7, ZOOM_MAX = 1.8;
 let zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, parseFloat(localStorage.getItem('cj_zoom')) || 1));
