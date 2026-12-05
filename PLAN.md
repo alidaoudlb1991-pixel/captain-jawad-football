@@ -317,6 +317,20 @@ Toon Shading بتدرج 3 إلى 4 درجات (Gradient Map) مع حدود سو�
 - Limit: it is a rough resemblance in simple shapes, not the picture's quality. Body is still the free adult rig scaled down.
 - Rollback: git tag hero-firstlook (the first look, before this trial).
 
+## Round 12: back to the first hero look (trial not approved)
+- HERO_KIT is the first look again. The cartoon trial kit stays in step2.js as HERO_KIT_TRIAL (unused). Tag hero-firstlook is the rollback.
+
+## Step 4: level system (built in chunks A, B, C, waiting for Ali's check)
+- Rollback tag: step4-before.
+- src/levels.json: 6 worlds x 5 levels. src/levels.js: map screen, level rules, tries, stars, save (localStorage key cj_levels), end screen.
+- Stars: 1 = win, 2 = win within the "two" tries, 3 = 2 stars plus an extra (curved ball or corner ring). Worlds unlock at 0, 5, 12, 20, 29, 40 stars (balance numbers are estimates, not yet tested by a player).
+- src/mech.js: wind (13), rain (21), small moving goal (12), two small goals (18), jumping wall (17), moving defenders (22), giant keeper (25), long shot = power 70% or more (24, approximation), pass to a teammate (19: first swipe to the right = pass, the teammate gives it back, second swipe shoots).
+- src/worldlook.js: each world has its own sky, light and grass colours (only colours change).
+- Penalty levels (20, 29) are "3 goals from 5 tries".
+- Free play ("لعب حر") keeps the old settings panel mode.
+- Not built: the hero portrait / level card (waiting for Ali).
+- Layout fixes: yellow title, dark level bar, FPS panel moved down, hint lifted above the map button.
+
 ## Planned: hero portrait on profile screens (waiting for Ali's go, not built)
 - Ali sent a cartoon illustration of a boy footballer (red kit, number 10, thumbs up). It is the hero's portrait/avatar on the player card, at the power meter, in the skill details screen and in the clothing-change screen (and other hero-profile screens). It is an illustration, not a photo, so it can live in the public repo. It is only a portrait: the 3D hero is unchanged. If no portrait is available, a default avatar shows.
 - Rules kept: first name only, no surname. The image is not in the repo yet: it is added when this is built. Its source and licence must be listed in CREDITS.md then (Ali supplied it; the image file shows a red kit, so the portrait may show a different kit than the 3D Sun Stars kit, to be decided with Ali).
