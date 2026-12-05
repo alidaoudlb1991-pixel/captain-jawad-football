@@ -311,6 +311,12 @@ Toon Shading بتدرج 3 إلى 4 درجات (Gradient Map) مع حدود سو�
 - The old child and cartoon-head code stays in the files but is not used by the hero.
 - Rollback: git tag hero-child is the child version before this round (hero-cartoonhead and hero-clean are older).
 
+## Round 11: trial, hero styled after Ali's cartoon picture
+- Ali asked to try a look like his cartoon boy illustration on the 3D hero: child proportions, big brown eyes, light skin, small smile, short black hair with a side-swept fringe, captain armband (blue band with a white stripe on the left sleeve). Sun Stars kit and number 10 are unchanged. Illustration only, no photo.
+- How: the code-built cartoon head (src/cartoonhead.js) got options: bigger eyes, a wider smile, a side sweep and a swept lock of hair. Child bone scaling is back (as in Round 9). Armband is a small band attached to the left upper arm (src/players.js, kit.armband).
+- Limit: it is a rough resemblance in simple shapes, not the picture's quality. Body is still the free adult rig scaled down.
+- Rollback: git tag hero-firstlook (the first look, before this trial).
+
 ## Planned: hero portrait on profile screens (waiting for Ali's go, not built)
 - Ali sent a cartoon illustration of a boy footballer (red kit, number 10, thumbs up). It is the hero's portrait/avatar on the player card, at the power meter, in the skill details screen and in the clothing-change screen (and other hero-profile screens). It is an illustration, not a photo, so it can live in the public repo. It is only a portrait: the 3D hero is unchanged. If no portrait is available, a default avatar shows.
 - Rules kept: first name only, no surname. The image is not in the repo yet: it is added when this is built. Its source and licence must be listed in CREDITS.md then (Ali supplied it; the image file shows a red kit, so the portrait may show a different kit than the 3D Sun Stars kit, to be decided with Ali).
