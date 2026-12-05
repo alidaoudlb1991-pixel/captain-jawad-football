@@ -1,5 +1,6 @@
 import { initLevels } from './levels.js';
 import { initMech } from './mech.js';
+import { initWorldLook } from './worldlook.js';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -59,6 +60,7 @@ function withOutline(mesh, t = 0.05) {
 }
 
 // ---------- sky ----------
+let skyU = null;
 {
   const geo = new THREE.SphereGeometry(300, 32, 16);
   const mat = new THREE.ShaderMaterial({
@@ -67,6 +69,7 @@ function withOutline(mesh, t = 0.05) {
     vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
     fragmentShader: 'uniform vec3 top; uniform vec3 mid; uniform vec3 bot; varying float h; void main(){ vec3 c = mix(bot, mid, smoothstep(-0.05, 0.25, h)); c = mix(c, top, smoothstep(0.2, 0.8, h)); gl_FragColor = vec4(c,1.0); }',
   });
+  skyU = mat.uniforms;
   scene.add(new THREE.Mesh(geo, mat));
 }
 const clouds = [];
@@ -86,7 +89,8 @@ function makeCloud(x, y, z, s) {
 [[-60, 45, -140, 5], [10, 60, -170, 7], [70, 50, -130, 5], [-110, 65, -60, 6], [105, 58, -70, 5], [-20, 38, -110, 4], [40, 70, -190, 8], [-80, 30, -200, 6], [30, 28, -220, 6], [90, 34, -180, 5], [-30, 52, -160, 5], [60, 44, -100, 3.5], [-70, 40, -90, 4], [0, 80, -120, 6], [-130, 48, -150, 6]].forEach((a) => makeCloud(...a));
 
 // ---------- lights ----------
-scene.add(new THREE.HemisphereLight(COLORS.hemiSky, COLORS.hemiGround, 0.85));
+const hemiLight = new THREE.HemisphereLight(COLORS.hemiSky, COLORS.hemiGround, 0.85);
+scene.add(hemiLight);
 const sun = new THREE.DirectionalLight(COLORS.sun, 2.25);
 sun.position.set(-18, 30, -2);
 sun.castShadow = true;
@@ -413,8 +417,9 @@ look = initLook({ scene, sun, spawn, ball, ground, state, gradientMap, GOAL_Z })
 
 s2 = initStep2({ scene, world, ball, state, toon, withOutline, matBall, goal, GOAL_W, GOAL_H, endShot, showMessage });
 window.__s2 = s2;
+const setWorldLook = initWorldLook({ skyU, hemi: hemiLight, sun, scene, pitch, crowd });
 const mech = initMech({ scene, ball, state, s2, GOAL_Z, say: showMessage });
-const levels = initLevels({ allows: (sc, sh) => mech.allows(sc, sh), configure: (c, m) => { s2.configure(c); mech.set(m); }, restart: () => { state.goals = 0; state.shots = 0; $('goals').textContent = 0; $('shots').textContent = 0; resetBall(); } });
+const levels = initLevels({ allows: (sc, sh) => mech.allows(sc, sh), configure: (c, m, w) => { s2.configure(c); mech.set(m); setWorldLook(w || 0); }, restart: () => { state.goals = 0; state.shots = 0; $('goals').textContent = 0; $('shots').textContent = 0; resetBall(); } });
 window.__levels = levels;
 const doReset = () => { goalEl.className = ''; resetBall(); };
 const resetBtn = $('reset');
@@ -505,6 +510,7 @@ window.addEventListener('contextmenu', (e) => e.preventDefault());
 function kick(p) {
   const sh = computeShot(p, window.innerWidth, window.innerHeight);
   if (!sh.ok) { hintEl.style.opacity = 1; showMessage('اسحب للأعلى!', true); return; }
+  if (mech.onSwipe(sh)) return;
   const launch = () => {
     state.hintDone = true; hintEl.style.opacity = 0;
     const dir = new THREE.Vector3(Math.sin(sh.yaw), 0, -Math.cos(sh.yaw)).normalize();
