@@ -1,4 +1,5 @@
 // Step 6: kid settings screen. Sound and music switches are only saved for now (real sounds come in Step 7).
+import { qualityLabel } from './look.js';
 const AK = 'cj_audio';
 const loadA = () => { try { return Object.assign({ sound: 1, music: 1 }, JSON.parse(localStorage.getItem(AK) || '{}')); } catch (e) { return { sound: 1, music: 1 }; } };
 export const audioPrefs = loadA();
@@ -35,13 +36,15 @@ function home() {
   se.innerHTML = `<div class="bx"><h3>الإعدادات</h3>
   <button id="se-s" class="${audioPrefs.sound ? '' : 'off'}">🔊 الصوت: ${audioPrefs.sound ? 'شغّال' : 'مطفي'}</button>
   <button id="se-m" class="${audioPrefs.music ? '' : 'off'}">الموسيقى: ${audioPrefs.music ? 'شغّالة' : 'مطفية'}</button>
+  <button id="se-q" class="b">🎨 جودة الصورة: ${qualityLabel()}</button>
   <button id="se-t" class="b">☝ أرني طريقة التسديد</button>
   <button id="se-r" class="r">إعادة التقدم</button>
   <button id="se-a" class="b">⚙ خيارات متقدمة</button>
-  <button id="se-x" class="g">إغلاق</button></div>`;
+  <button id="se-x" class="g">إغلاق</button><p style="margin:10px 0 0;font-size:clamp(13px,3.6vw,16px);opacity:.7">المطور: أبو جواد</p></div>`;
   const $ = (i) => se.querySelector('#' + i);
   $('se-s').onclick = () => { audioPrefs.sound ^= 1; saveA(); home(); };
   $('se-m').onclick = () => { audioPrefs.music ^= 1; saveA(); home(); };
+  $('se-q').onclick = () => { window.dispatchEvent(new Event('cjquality-set')); home(); };
   $('se-t').onclick = () => { try { localStorage.removeItem('cj_tut'); } catch (e) {} close(); };
   $('se-a').onclick = () => { close(); const p = document.getElementById('panel'); if (p) p.classList.toggle('open'); };
   $('se-r').onclick = ask1;
