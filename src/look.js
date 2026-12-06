@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { COLORS } from './colors.js';
 
-const Q_NAMES = { auto: 'تلقائي', high: 'عالية', medium: 'متوسطة', low: 'خفيفة' };
-const Q_ORDER = ['auto', 'high', 'medium', 'low'];
+const Q_NAMES = { auto: 'تلقائي', ultra: 'فائقة', high: 'عالية', medium: 'متوسطة', low: 'خفيفة' };
+const Q_ORDER = ['auto', 'ultra', 'high', 'medium', 'low'];
 // Label for the settings screen; reads the saved choice straight from storage.
 export function qualityLabel() {
   const s = localStorage.getItem('cj_quality') || 'auto';
@@ -15,7 +15,7 @@ export function initLook(ctx) {
   const { scene, sun, spawn, ball, ground, state } = ctx;
   const q = new URLSearchParams(location.search).get('q');   // ?q=high/medium/low forces a level (for tests)
   let saved = localStorage.getItem('cj_quality') || 'auto';
-  if (q === 'high' || q === 'medium' || q === 'low') saved = q;
+  if (q === 'ultra' || q === 'high' || q === 'medium' || q === 'low') saved = q;
   let level = saved === 'auto' ? 'high' : saved;
 
   // ----- warm sun glow low on the horizon -----
@@ -63,7 +63,7 @@ export function initLook(ctx) {
     if (b) b.textContent = saved === 'auto' ? Q_NAMES.auto : Q_NAMES[level];
   }
   const slow = { t: 0, n: 0, sum: 0, done: saved !== 'auto' };
-  function cycle() {   // auto -> high -> medium -> low -> auto
+  function cycle() {   // auto -> ultra -> high -> medium -> low -> auto
     saved = Q_ORDER[(Q_ORDER.indexOf(saved) + 1) % Q_ORDER.length];
     try { localStorage.setItem('cj_quality', saved); } catch (e) {}
     level = saved === 'auto' ? 'high' : saved;
