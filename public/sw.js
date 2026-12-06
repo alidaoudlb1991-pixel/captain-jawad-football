@@ -1,6 +1,6 @@
 // Step 8: offline support. Cache-first for the game's own files, refreshed in the background.
 // Bump the version on every release so old bundles disappear.
-const CACHE = 'cj-v22';
+const CACHE = 'cj-v23';
 self.addEventListener('install', () => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(
