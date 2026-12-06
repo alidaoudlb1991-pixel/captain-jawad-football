@@ -14,6 +14,8 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { COLORS } from './colors.js';
 import { setCurveGain, setZoom, computeShot } from './aim.js';
 import { initStep2 } from './step2.js';
@@ -31,17 +33,54 @@ renderer.toneMappingExposure = 0.98;
 document.body.prepend(renderer.domElement);
 
 // ---------- quality switch (look.js picks the level, we apply the expensive bits here) ----------
-// high: shadows + smoothing (SMAA) + glow + full sharpness. medium: shadows stay, smoothing and glow off,
-// a little less sharp. low: shadows and extras off, sharpest savings. The cartoon look stays in all three.
-const gfx = { composer: null, smaa: null, bloom: null, level: 'high' };
-function setQuality(lv) { gfx.level = lv; applyGfx(); }
+// ultra (فائقة): everything - real MSAA x4 in the composer, adaptive sharpness up to 2x, color grading,
+// soft environment reflections. high: almost the same. medium: SMAA instead of MSAA, half the extras.
+// low: unchanged, the cheapest. The cartoon look stays in all four. Nothing here touches aiming or physics.
+const gfx = { composer: null, smaa: null, bloom: null, grade: null, level: 'high', dprCap: 1.5, degrade: 0, env: null };
+let booted = false;
+function setQuality(lv) { gfx.level = lv; gfx.degrade = 0; window.__gfxExtras = true; window.__crowdAnim = true; applyGfx(); }
+function setDPR(d) {
+  d = Math.max(1, Math.min(gfx.dprCap, Math.round(d * 4) / 4));
+  if (d === DPR) return;
+  DPR = d; renderer.setPixelRatio(d);
+  if (gfx.composer) gfx.composer.setPixelRatio(d);
+  if (gfx.composer && booted) onResize();   // during startup onResize reads zoom before it exists; the boot sequence calls it right after
+}
 function applyGfx() {
-  if (!gfx.composer) return;   // look.js starts before the composer exists; we sync right after it is built
   const lv = gfx.level;
-  const d = lv === 'low' ? 1 : Math.min(window.devicePixelRatio || 1, lv === 'medium' ? 1.25 : 1.5);
-  if (d !== DPR) { DPR = d; renderer.setPixelRatio(d); gfx.composer.setPixelRatio(d); onResize(); }
-  gfx.smaa.enabled = lv === 'high';
+  window.__ultra = lv === 'ultra';   // later graphics chunks read this to turn on the extra-pretty things
+  scene.environment = lv === 'low' ? null : gfx.env;
+  if (!gfx.composer) return;   // look.js starts before the composer exists; we sync right after it is built
+  gfx.dprCap = Math.min(window.devicePixelRatio || 1, lv === 'low' ? 1 : lv === 'medium' ? 1.25 : 2);
+  setDPR(lv === 'low' ? 1 : lv === 'medium' ? gfx.dprCap : lv === 'ultra' ? gfx.dprCap : Math.min(1.5, gfx.dprCap));
+  setSamples(lv === 'high' || lv === 'ultra' ? 4 : 0);   // real MSAA on high/ultra, SMAA keeps medium smooth
+  gfx.smaa.enabled = lv === 'medium';
   gfx.bloom.enabled = lv !== 'low';
+  gfx.bloom.strength = lv === 'ultra' ? 0.34 : lv === 'high' ? 0.22 : 0.28;
+  gfx.bloom.threshold = lv === 'medium' ? 0.92 : 0.95;   // on high/ultra only really bright things glow: stars, cups, special balls, floodlights
+  gfx.grade.enabled = lv !== 'low';
+}
+function setSamples(n) {
+  [gfx.composer.renderTarget1, gfx.composer.renderTarget2].forEach((t) => { if (t.samples !== n) { t.samples = n; t.dispose(); } });
+  gfx.composer.setSize(window.innerWidth, window.innerHeight);
+}
+// adaptive sharpness + the auto-degrade ladder (Ali's order): resolution, shadows 1024, trail and side grass, animated crowd.
+const adaptSt = { up: 0, down: 0 };
+function adapt(fps) {
+  const lv = gfx.level;
+  if (lv === 'low' || lv === 'medium' || !gfx.composer) return;
+  if (fps > 50) {
+    adaptSt.up++; adaptSt.down = 0;
+    if (adaptSt.up >= 3 && DPR < gfx.dprCap) { setDPR(DPR + 0.25); adaptSt.up = 0; }
+  } else if (fps < 40) {
+    adaptSt.down++; adaptSt.up = 0;
+    if (adaptSt.down < 2) return;
+    adaptSt.down = 0;
+    if (DPR > 1) { setDPR(DPR - 0.25); }
+    else if (gfx.degrade === 0) { gfx.degrade = 1; sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+    else if (gfx.degrade === 1) { gfx.degrade = 2; window.__gfxExtras = false; }   // ball trail and side grass check this flag
+    else if (gfx.degrade === 2) { gfx.degrade = 3; window.__crowdAnim = false; }   // the crowd animation checks this flag
+  } else { adaptSt.up = 0; adaptSt.down = 0; }
 }
 
 const scene = new THREE.Scene();
@@ -461,7 +500,7 @@ s2 = initStep2({ scene, world, ball, state, toon, withOutline, matBall, goal, GO
 window.__s2 = s2;
 const setWorldLook = initWorldLook({ skyU, hemi: hemiLight, sun, scene, pitch, crowd });
 const mech = initMech({ scene, ball, state, s2, GOAL_Z, say: showMessage });
-const levels = initLevels({ allows: (sc, sh) => mech.allows(sc, sh), configure: (c, m, w) => { s2.configure(c); mech.set(m); setWorldLook(w || 0); }, restart: () => { sfx('whistle'); state.goals = 0; state.shots = 0; $('goals').textContent = 0; $('shots').textContent = 0; resetBall(); }, finalWin: () => finalWin() });
+const levels = initLevels({ allows: (sc, sh) => mech.allows(sc, sh), configure: (c, m, w) => { s2.configure(c); mech.set(m); setWorldLook(w || 0); setGrade(w || 0); }, restart: () => { sfx('whistle'); state.goals = 0; state.shots = 0; $('goals').textContent = 0; $('shots').textContent = 0; resetBall(); }, finalWin: () => finalWin() });
 window.__levels = levels;
 const doReset = () => { goalEl.className = ''; resetBall(); };
 const resetBtn = $('reset');
@@ -678,7 +717,8 @@ function frame() {
   const dt = Math.min(rawDt, 0.05) * state.slow;
   if (rawDt > 0) { perf.acc += rawDt; perf.n++; if (1 / rawDt < perf.lo) perf.lo = 1 / rawDt;
     if (perf.acc >= 1) { perf.fps = perf.n / perf.acc; perf.min = perf.lo; perf.acc = 0; perf.n = 0; perf.lo = 999; const el = document.getElementById('stats');
-      if (el && el.classList.contains('open')) el.textContent = 'FPS ' + Math.round(perf.fps) + ' (أقل ' + Math.round(perf.min) + ')  |  تحميل ' + (perf.loadMs == null ? '...' : (perf.loadMs / 1000).toFixed(1) + ' ث'); } }
+      if (el && el.classList.contains('open')) el.textContent = 'FPS ' + Math.round(perf.fps) + ' (أقل ' + Math.round(perf.min) + ')  |  تحميل ' + (perf.loadMs == null ? '...' : (perf.loadMs / 1000).toFixed(1) + ' ث');
+      adapt(perf.fps); } }
   state.t += dt;
   step(dt);
   s2.update(dt); look.update(dt);
@@ -754,16 +794,33 @@ function frame() {
   requestAnimationFrame(frame);
 }
 
-// ---------- post-processing: ACES tone mapping, soft bloom, SMAA ----------
-const composer = new EffectComposer(renderer);
+// ---------- post-processing: ACES tone mapping, soft bloom, MSAA or SMAA, gentle color grade ----------
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(window.innerWidth * DPR, window.innerHeight * DPR, { type: THREE.HalfFloatType, samples: 4 }));
 composer.setPixelRatio(DPR);
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.28, 0.6, 0.92);
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
+// Round 15: gentle color grade - a little more saturation, soft contrast, warm highlights, tuned per world.
+const grade = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, sat: { value: 1.06 }, con: { value: 1.03 }, warm: { value: 0.02 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform sampler2D tDiffuse; uniform float sat; uniform float con; uniform float warm; varying vec2 vUv;\n' +
+    'void main(){ vec4 c = texture2D(tDiffuse, vUv);\n' +
+    '  float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));\n' +
+    '  c.rgb = mix(vec3(l), c.rgb, sat);\n' +
+    '  c.rgb = (c.rgb - 0.5) * con + 0.5;\n' +
+    '  c.rgb += warm * vec3(0.9, 0.45, -0.6) * smoothstep(0.35, 1.0, l);\n' +
+    '  gl_FragColor = c; }',
+});
+composer.addPass(grade);
+const GRADES = { 0: [1.06, 1.03, 0.020], 1: [1.06, 1.03, 0.020], 2: [1.07, 1.03, 0.035], 3: [1.09, 1.04, 0.005], 4: [1.07, 1.04, 0.045], 5: [1.03, 1.07, -0.010], 6: [1.08, 1.04, 0.040] };   // estimates, tuned by eye
+function setGrade(w) { const g = GRADES[w] || GRADES[0]; grade.uniforms.sat.value = g[0]; grade.uniforms.con.value = g[1]; grade.uniforms.warm.value = g[2]; }
 const smaa = new SMAAPass(window.innerWidth * DPR, window.innerHeight * DPR);
 composer.addPass(smaa);
-gfx.composer = composer; gfx.smaa = smaa; gfx.bloom = bloom;
+gfx.composer = composer; gfx.smaa = smaa; gfx.bloom = bloom; gfx.grade = grade;
+// soft environment reflections for the players (RoomEnvironment is built into three.js, free)
+{ const pm = new THREE.PMREMGenerator(renderer); gfx.env = pm.fromScene(new RoomEnvironment(renderer), 0.04).texture; }
 applyGfx();
 // ---------- zoom (pinch, mouse wheel, + / - in settings). It only changes the field of view; aim.js reads the same zoom ----------
 const ZOOM_MIN = 0.7, ZOOM_MAX = 1.8;
@@ -787,6 +844,7 @@ function onResize() {
 window.addEventListener('resize', onResize);
 setZoom(zoom); state.zoom = zoom;
 onResize();
+booted = true;
 // curve sensitivity (settings): 0.5 .. 2, default 1
 let curveGain = Math.min(2, Math.max(0.5, parseFloat(localStorage.getItem('cj_curve')) || 1));
 setCurveGain(curveGain);
