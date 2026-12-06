@@ -618,6 +618,18 @@ const floods = (() => {
   return g;
 })();
 let curWorld = 1;
+// golden glow that floods the goal mouth when a goal goes in (medium and up)
+const goalGlow = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'); const gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,215,90,0.95)'); gr.addColorStop(1, 'rgba(255,180,40,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), color: 0xffd75a, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
+  s.position.set(0, GOAL_H / 2, GOAL_Z - 0.5); s.scale.set(14, 10, 1);
+  scene.add(s);
+  return s;
+})();
+let goalGlowT = 0;
 function setWorldExtras(w) { curWorld = w || 1; applyStadiumLook(); }   // free play (w=0) dresses like the morning world
 function applyStadiumLook() {
   const lv = gfx.level, ex = window.__gfxExtras !== false;
@@ -832,7 +844,7 @@ function starBurst(n) {   // gold stars fly up from the goal and fall slowly
   }
 }
 function confetti(big) {
-  if (big) starBurst(26);
+  if (big) starBurst(gfx.level === 'ultra' ? 48 : gfx.level === 'high' ? 36 : 26);   // Round 15: denser gold stars on the higher qualities
   for (let i = 0; i < (big ? 150 : 100); i++) {
     const p = new THREE.Vector3(GOAL_W * (Math.random() - 0.5), GOAL_H + 2 + Math.random() * 3, GOAL_Z + 2 + Math.random() * 4);
     spawn(p, new THREE.Vector3((Math.random() - 0.5) * 5, Math.random() * 3, (Math.random() - 0.2) * 4), COLORS.confetti[i % COLORS.confetti.length], 2.6, -3, 0.6 + Math.random() * 1.1);
@@ -958,7 +970,7 @@ function endShot(scored) {
     state.goals++; $('goals').textContent = state.goals;
     const star = s2.bonus(state.cross); if (star) { s2.addStar(); look.sparkle(state.cross); }
     look.flash();
-    showMessage(star ? 'هدف الزاوية!' : 'جوووول!', false); confetti(!!star); state.excite = 1; state.netWobble = 1.6; if (star) state.slowT = 1.9; bigScreen.goal();
+    showMessage(star ? 'هدف الزاوية!' : 'جوووول!', false); confetti(!!star); state.excite = 1; state.netWobble = 1.6; if (star) state.slowT = 1.9; bigScreen.goal(); if (gfx.level !== 'low') goalGlowT = 1;
     chant(); sfx('goal');
     coachSay(star ? 'corner' : 'goal');
   } else {
@@ -1048,6 +1060,12 @@ function frame() {
   // net wobble when a goal goes in
   state.netWobble = Math.max(0, state.netWobble - dt * 1.2);
   backNet.position.z = -GOAL_D - Math.sin(state.t * 22) * state.netWobble * 0.45;
+  if (goalGlowT > 0) {   // golden goal glow + the floodlights join the celebration
+    goalGlowT = Math.max(0, goalGlowT - dt * 0.7);
+    goalGlow.material.opacity = goalGlowT * 0.85;
+    const pulse = 0.9 * (1 + goalGlowT * 1.2);
+    for (let i = 0; i < floods.children.length; i++) { const ch = floods.children[i]; if (ch.isSprite) ch.material.opacity = pulse; }
+  }
   // crowd and flags
   state.excite = Math.max(0, state.excite - dt * 0.3);
   if (gfx.level === 'low') { if (window.__crowdAnim !== false) updateCrowd(state.t, state.excite); }
