@@ -311,7 +311,26 @@ export function initStep2(ctx) {
     r.material.depthTest = false; r.renderOrder = 20;   // always drawn on top, so the wall never hides it
     r.position.set(x, y, -0.05); goal.add(r); lowRings.push(r);
   }
-  const bonus = (cross) => !!cross && TARGETS.some(([x, y]) => Math.hypot(cross.x - x, cross.y - y) < 0.6 + BOOST.ring);
+  // Round 16 (attack mode): the golden star, shown inside the goal on attack levels. While it is up,
+  // it is the ONLY bonus target (the corner rings rest). Built from the same ring idea, star-shaped.
+  const STAR_AT = [0, 1.25];   // centre of the goal, a bit high - a real but fair target for a kid
+  const starTarget = new THREE.Group();
+  {
+    const sh = new THREE.Shape();
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.26 : 0.6, a = Math.PI / 2 + i * Math.PI / 5; i ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+    sh.closePath();
+    const sm = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: 0xffd23f, side: THREE.DoubleSide, depthTest: false }));
+    sm.renderOrder = 21;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.05, 10, 40), new THREE.MeshBasicMaterial({ color: 0xffd23f, depthTest: false, transparent: true, opacity: 0.9 }));
+    ring.renderOrder = 20;
+    starTarget.add(sm, ring);
+    starTarget.position.set(STAR_AT[0], STAR_AT[1], -0.05);
+    starTarget.visible = false; goal.add(starTarget);
+  }
+  const setStarTarget = (on) => { starTarget.visible = !!on; };
+  const bonus = (cross) => !!cross && (starTarget.visible
+    ? Math.hypot(cross.x - STAR_AT[0], cross.y - STAR_AT[1]) < 0.75 + BOOST.ring
+    : TARGETS.some(([x, y]) => Math.hypot(cross.x - x, cross.y - y) < 0.6 + BOOST.ring));
 
   // ---------- settings panel ----------
   const stars = document.getElementById('stars');
@@ -437,9 +456,11 @@ export function initStep2(ctx) {
     if (real.on && real.mate && real.mate.root.visible) { real.mate.mixer.update(dt); applyPose(real.mate, real.mate.pose); }
     heroUpdate(dt);
     lowRings.forEach((r, i) => r.scale.setScalar(1 + Math.sin(k.t * 3 + i) * 0.04));
+    if (starTarget.visible) { starTarget.rotation.z = Math.sin(k.t * 1.6) * 0.1; starTarget.scale.setScalar(1 + Math.sin(k.t * 3) * 0.05); }
   }
   function onReset() { state.saved = false; k.dive = null; heroReset(); }
   function addStar() { state.stars = (state.stars || 0) + 1; if (stars) stars.textContent = state.stars; }
-  const configure = (c) => { transient = !!c; if (c) Object.assign(settings, c); else Object.assign(settings, JSON.parse(localStorage.getItem('cj_settings') || '{}')); apply(); transient = false; };
-  return { keeperSize, wallMove, configure, fixed, update, onKick, onReset, bonus, addStar, heroKick, heroReact, hero, setMate };
+  const configure = (c) => { transient = !!c; setStarTarget(false); if (c) Object.assign(settings, c); else Object.assign(settings, JSON.parse(localStorage.getItem('cj_settings') || '{}')); apply(); transient = false; };
+  return { keeperSize, wallMove, configure, fixed, update, onKick, onReset, bonus, addStar, heroKick, heroReact, hero, setMate, setStarTarget, playerAssets: () => real.A };
+  // (playerAssets lets attack mode clone the same free Quaternius models)
 }
