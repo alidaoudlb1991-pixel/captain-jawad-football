@@ -51,6 +51,7 @@ function applyGfx() {
   window.__ultra = lv === 'ultra';   // later graphics chunks read this to turn on the extra-pretty things
   scene.environment = lv === 'low' ? null : gfx.env;
   if (!gfx.composer) return;   // look.js starts before the composer exists; we sync right after it is built
+  applyStadiumLook();
   gfx.dprCap = Math.min(window.devicePixelRatio || 1, lv === 'low' ? 1 : lv === 'medium' ? 1.25 : 2);
   setDPR(lv === 'low' ? 1 : lv === 'medium' ? gfx.dprCap : lv === 'ultra' ? gfx.dprCap : Math.min(1.5, gfx.dprCap));
   setSamples(lv === 'high' || lv === 'ultra' ? 4 : 0);   // real MSAA on high/ultra, SMAA keeps medium smooth
@@ -66,6 +67,12 @@ function applyGfx() {
     gfx.grass.visible = on;
     if (on) gfx.grass.count = lv === 'medium' ? 300 : gfx.grass.userData.total;
   }
+}
+let ledHue = 0;
+function ledTick() {   // once a second: the ad boards slowly cycle a soft LED glow (off on low)
+  if (gfx.level === 'low' || window.__gfxExtras === false) return;
+  ledHue = (ledHue + 0.06) % 1;
+  boardMats.forEach((m, i) => m.emissive.setHSL((ledHue + i * 0.13) % 1, 0.5, 0.16));
 }
 function setSamples(n) {
   [gfx.composer.renderTarget1, gfx.composer.renderTarget2].forEach((t) => { if (t.samples !== n) { t.samples = n; t.dispose(); } });
@@ -329,12 +336,15 @@ function boardTexture(text, bg, fg) {
   return t;
 }
 const boardDefs = [['عصير البرق', '#ff8a3d', '#fff'], ['حلويات الشمس', '#4fc3f7', '#fff'], ['مطعم الحارة', '#ffd23f', '#1d2740'], ['بقالة النجوم', '#5bd16b', '#fff'], ['ألوان الفرح', '#ff9ecb', '#1d2740']];
+const boardMats = [];   // Round 15: the front faces get a slow LED glow
 const boardsRoot = new THREE.Group(); scene.add(boardsRoot);
 function placeBoards(count, spanX, z, rotY, x0 = 0) {
   const w = spanX / count;
   for (let i = 0; i < count; i++) {
     const d = boardDefs[(i + Math.floor(Math.abs(x0) / 7)) % boardDefs.length];
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1.2, 0.25), [toon(0xffffff), toon(0xffffff), toon(0xffffff), toon(0xffffff), new THREE.MeshToonMaterial({ map: boardTexture(...d), gradientMap }), toon(0x99a)]);
+    const front = new THREE.MeshToonMaterial({ map: boardTexture(...d), gradientMap });
+    boardMats.push(front);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1.2, 0.25), [toon(0xffffff), toon(0xffffff), toon(0xffffff), toon(0xffffff), front, toon(0x99a)]);
     const local = -spanX / 2 + w * (i + 0.5);
     m.position.set(x0 + Math.cos(rotY) * local, 0.6, z - Math.sin(rotY) * local);
     m.rotation.y = rotY; m.castShadow = true;
@@ -387,6 +397,172 @@ function updateCrowd(t, excite) {
     crowd.setMatrixAt(i, tmpObj.matrix);
   });
   crowd.instanceMatrix.needsUpdate = true;
+}
+
+// ---------- Round 15 stadium dressing: cartoon crowd, roofs, bunting, big screen, LED glow, floodlights ----------
+// Billboard crowd: one GPU draw call, the bounce happens in the vertex shader (medium+; low keeps the old spheres untouched)
+function crowdAtlas() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+  const g = c.getContext('2d');
+  const drawFig = (x, arms, extra) => {
+    g.save(); g.translate(x, 0);
+    if (arms) {   // raised arms behind the body
+      g.strokeStyle = '#ffffff'; g.lineWidth = 15; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(30, 104); g.lineTo(12, 42); g.moveTo(98, 104); g.lineTo(116, 42); g.stroke();
+    }
+    g.fillStyle = '#ffffff';   // white body, tinted per instance in the shader
+    g.beginPath(); g.moveTo(20, 128); g.quadraticCurveTo(24, 76, 64, 70); g.quadraticCurveTo(104, 76, 108, 128); g.closePath(); g.fill();
+    g.fillStyle = '#e8b88a';   // head stays skin colored
+    g.beginPath(); g.arc(64, 48, 23, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#3a2a1a';   // hair cap
+    g.beginPath(); g.arc(64, 42, 21, Math.PI, 0); g.fill();
+    if (extra === 'flag') { g.strokeStyle = '#8a5a2a'; g.lineWidth = 5; g.beginPath(); g.moveTo(116, 42); g.lineTo(116, 6); g.stroke(); g.fillStyle = '#ffd23f'; g.beginPath(); g.moveTo(116, 6); g.lineTo(84, 12); g.lineTo(116, 22); g.closePath(); g.fill(); }
+    if (extra === 'scarf') { g.fillStyle = 'rgba(40,40,60,0.85)'; g.fillRect(36, 84, 56, 11); }
+    g.restore();
+  };
+  drawFig(0, false); drawFig(128, true); drawFig(256, true, 'flag'); drawFig(384, false, 'scarf');
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const crowdMat2 = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 }, uExcite: { value: 0 }, uAnim: { value: 1 }, uMap: { value: crowdAtlas() } },
+  vertexShader: `
+    attribute vec3 offset; attribute vec3 icolor; attribute vec2 anim; attribute float vtype;
+    uniform float uTime, uExcite, uAnim;
+    varying vec2 vUv; varying vec3 vColor;
+    void main() {
+      vUv = vec2((uv.x + vtype) * 0.25, uv.y);
+      vColor = icolor;
+      vec3 o = offset;
+      o.y += abs(sin(uTime * anim.y + anim.x)) * (0.08 + uExcite * 0.55) * uAnim;
+      vec4 mv = modelViewMatrix * vec4(o, 1.0);
+      mv.xy += position.xy * vec2(1.15, 1.6);
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `
+    uniform sampler2D uMap;
+    varying vec2 vUv; varying vec3 vColor;
+    void main() {
+      vec4 t = texture2D(uMap, vUv);
+      if (t.a < 0.4) discard;
+      float w = step(0.95, t.r) * step(0.95, t.g) * step(0.95, t.b);   // tint only the white shirt
+      gl_FragColor = vec4(t.rgb * mix(vec3(1.0), vColor, w), 1.0);
+    }`,
+});
+const crowdGeo2 = new THREE.InstancedBufferGeometry();
+{
+  const plane = new THREE.PlaneGeometry(1, 1);
+  crowdGeo2.index = plane.index; crowdGeo2.setAttribute('position', plane.attributes.position); crowdGeo2.setAttribute('uv', plane.attributes.uv);
+  const n = crowdSpots.length;
+  const offs = new Float32Array(n * 3), cols = new Float32Array(n * 3), anims = new Float32Array(n * 2), types = new Float32Array(n);
+  const tmpC = new THREE.Color();
+  crowdSpots.forEach((s, i) => {
+    offs.set([s.x, s.y + 0.45, s.z], i * 3);
+    tmpC.set(s.color); cols.set([tmpC.r, tmpC.g, tmpC.b], i * 3);
+    anims.set([s.phase, s.speed], i * 2);
+    types[i] = [0, 0, 0, 1, 1, 2, 3][i % 7];   // mostly plain fans, some with arms up, a few flags and scarves
+  });
+  crowdGeo2.setAttribute('offset', new THREE.InstancedBufferAttribute(offs, 3));
+  crowdGeo2.setAttribute('icolor', new THREE.InstancedBufferAttribute(cols, 3));
+  crowdGeo2.setAttribute('anim', new THREE.InstancedBufferAttribute(anims, 2));
+  crowdGeo2.setAttribute('vtype', new THREE.InstancedBufferAttribute(types, 1));
+}
+const crowd2 = new THREE.Mesh(crowdGeo2, crowdMat2);
+crowd2.frustumCulled = false;
+scene.add(crowd2);
+
+// stand roofs with posts + a fascia board, each with a string of bunting
+const roofG = new THREE.Group(); scene.add(roofG);
+const buntPalette = [0xff5fa2, 0xffd23f, 0x4fc3f7, 0x5bd16b, 0xff9ecb];
+function roof(x, z, rotY, width) {
+  const g = new THREE.Group();
+  const top = withOutline(new THREE.Mesh(new THREE.BoxGeometry(width + 2, 0.5, 11), toon(COLORS.standDark)), 0.05);
+  top.position.y = 9.4; top.rotation.x = 0.16; top.castShadow = true; g.add(top);
+  const fascia = new THREE.Mesh(new THREE.BoxGeometry(width + 2, 1.0, 0.35), toon(COLORS.stand));
+  fascia.position.set(0, 8.75, 4.4); g.add(fascia);
+  for (const px of [-width / 2 + 2, 0, width / 2 - 2]) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 9, 8), toon(COLORS.standDark));
+    p.position.set(px, 4.5, 3.6); g.add(p);
+  }
+  // bunting: one instanced string of little triangles hanging from the fascia
+  const n = Math.floor(width / 1.7);
+  const tg = new THREE.BufferGeometry();
+  tg.setAttribute('position', new THREE.Float32BufferAttribute([-0.35, 0, 0, 0.35, 0, 0, 0, -0.55, 0], 3));
+  tg.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 0.5, 0], 2));
+  tg.computeVertexNormals();
+  const bunt = new THREE.InstancedMesh(tg, new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap, side: THREE.DoubleSide }), n);
+  const d = new THREE.Object3D(); const col = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    const lx = -width / 2 + (i + 0.5) * (width / n);
+    d.position.set(lx, 8.25 - Math.sin((i / Math.max(1, n - 1)) * Math.PI) * 0.35, 4.35);
+    d.updateMatrix();
+    bunt.setMatrixAt(i, d.matrix);
+    bunt.setColorAt(i, col.set(buntPalette[i % buntPalette.length]));
+  }
+  bunt.castShadow = true; g.add(bunt);
+  g.position.set(x + Math.sin(rotY) * -6.5, 0, z + Math.cos(rotY) * -6.5);
+  g.rotation.y = rotY;
+  roofG.add(g);
+}
+roof(0, GOAL_Z - 12, 0, 64);
+roof(-37, -6, Math.PI / 2, 52);
+roof(37, -6, -Math.PI / 2, 52);
+
+// big screen on the back stand: shows the game name, shouts on a goal
+const screenG = new THREE.Group(); scene.add(screenG);
+const bigScreen = (() => {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const g = c.getContext('2d');
+  const draw = (txt, bg) => {
+    g.fillStyle = bg; g.fillRect(0, 0, 512, 256);
+    g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = 10; g.strokeRect(10, 10, 492, 236);
+    g.fillStyle = '#ffffff'; g.font = '900 92px Cairo, Tahoma, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
+    g.fillText(txt, 256, 132, 460);
+  };
+  draw('كابتن جواد', '#14233f');
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(10.2, 5.4, 0.3), toon(COLORS.ink));
+  frame.position.set(0, 7.6, GOAL_Z - 16.2); screenG.add(frame);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 4.6), new THREE.MeshBasicMaterial({ map: t }));
+  m.position.set(0, 7.6, GOAL_Z - 16.0); screenG.add(m);
+  if (document.fonts && document.fonts.load) document.fonts.load('900 92px Cairo').then(() => { draw('كابتن جواد', '#14233f'); t.needsUpdate = true; });
+  let timer = 0;
+  return {
+    goal() { draw('جوووول!', '#d6335f'); t.needsUpdate = true; clearTimeout(timer); timer = setTimeout(() => { draw('كابتن جواد', '#14233f'); t.needsUpdate = true; }, 5000); },
+  };
+})();
+
+// floodlight pylons: poles, glowing heads and light cones, switched on for the evening and night worlds (4-6)
+const floods = (() => {
+  const g = new THREE.Group();
+  const gc = document.createElement('canvas'); gc.width = gc.height = 64;
+  const gg = gc.getContext('2d'); const gr = gg.createRadialGradient(32, 32, 2, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,244,200,1)'); gr.addColorStop(1, 'rgba(255,244,200,0)');
+  gg.fillStyle = gr; gg.fillRect(0, 0, 64, 64);
+  const glowTex = new THREE.CanvasTexture(gc);
+  for (const [x, z] of [[-26, -34], [26, -34], [-26, 14], [26, 14]]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 14, 8), toon(0x3a4660));
+    pole.position.set(x, 7, z); pole.castShadow = true; g.add(pole);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.1, 0.6), new THREE.MeshBasicMaterial({ color: 0xfff6d8 }));
+    head.position.set(x, 14.2, z); g.add(head);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xfff2c0, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.9 }));
+    glow.scale.set(7, 7, 1); glow.position.set(x, 14.2, z); g.add(glow);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(7.5, 15, 20, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff3c8, transparent: true, opacity: 0.10, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    cone.position.set(x, 7.1, z); g.add(cone);
+  }
+  g.visible = false;
+  scene.add(g);
+  return g;
+})();
+let curWorld = 1;
+function setWorldExtras(w) { curWorld = w; floods.visible = w >= 4 && gfx.level !== 'low'; }
+function applyStadiumLook() {
+  const lv = gfx.level;
+  crowd.visible = lv === 'low';   // low stays exactly as it was: simple bouncing spheres
+  crowd2.visible = lv !== 'low';
+  roofG.visible = lv !== 'low';
+  screenG.visible = lv !== 'low';
+  floods.visible = curWorld >= 4 && lv !== 'low';
+  if (lv === 'low') boardMats.forEach((m) => m.emissive.set(0x000000));
 }
 
 // trees around the pitch
@@ -546,7 +722,7 @@ s2 = initStep2({ scene, world, ball, state, toon, withOutline, matBall, goal, GO
 window.__s2 = s2;
 const setWorldLook = initWorldLook({ skyU, hemi: hemiLight, sun, scene, pitch, crowd });
 const mech = initMech({ scene, ball, state, s2, GOAL_Z, say: showMessage });
-const levels = initLevels({ allows: (sc, sh) => mech.allows(sc, sh), configure: (c, m, w) => { s2.configure(c); mech.set(m); setWorldLook(w || 0); setGrade(w || 0); }, restart: () => { sfx('whistle'); state.goals = 0; state.shots = 0; $('goals').textContent = 0; $('shots').textContent = 0; resetBall(); }, finalWin: () => finalWin() });
+const levels = initLevels({ allows: (sc, sh) => mech.allows(sc, sh), configure: (c, m, w) => { s2.configure(c); mech.set(m); setWorldLook(w || 0); setGrade(w || 0); setWorldExtras(w || 0); }, restart: () => { sfx('whistle'); state.goals = 0; state.shots = 0; $('goals').textContent = 0; $('shots').textContent = 0; resetBall(); }, finalWin: () => finalWin() });
 window.__levels = levels;
 const doReset = () => { goalEl.className = ''; resetBall(); };
 const resetBtn = $('reset');
@@ -713,7 +889,7 @@ function endShot(scored) {
     state.goals++; $('goals').textContent = state.goals;
     const star = s2.bonus(state.cross); if (star) { s2.addStar(); look.sparkle(state.cross); }
     look.flash();
-    showMessage(star ? 'هدف الزاوية!' : 'جوووول!', false); confetti(!!star); state.excite = 1; state.netWobble = 1.6; if (star) state.slowT = 1.9;
+    showMessage(star ? 'هدف الزاوية!' : 'جوووول!', false); confetti(!!star); state.excite = 1; state.netWobble = 1.6; if (star) state.slowT = 1.9; bigScreen.goal();
     chant(); sfx('goal');
     coachSay(star ? 'corner' : 'goal');
   } else {
@@ -764,7 +940,7 @@ function frame() {
   if (rawDt > 0) { perf.acc += rawDt; perf.n++; if (1 / rawDt < perf.lo) perf.lo = 1 / rawDt;
     if (perf.acc >= 1) { perf.fps = perf.n / perf.acc; perf.min = perf.lo; perf.acc = 0; perf.n = 0; perf.lo = 999; const el = document.getElementById('stats');
       if (el && el.classList.contains('open')) el.textContent = 'FPS ' + Math.round(perf.fps) + ' (أقل ' + Math.round(perf.min) + ')  |  تحميل ' + (perf.loadMs == null ? '...' : (perf.loadMs / 1000).toFixed(1) + ' ث');
-      adapt(perf.fps); } }
+      adapt(perf.fps); ledTick(); } }
   state.t += dt;
   step(dt);
   s2.update(dt); look.update(dt);
@@ -805,7 +981,8 @@ function frame() {
   backNet.position.z = -GOAL_D - Math.sin(state.t * 22) * state.netWobble * 0.45;
   // crowd and flags
   state.excite = Math.max(0, state.excite - dt * 0.3);
-  updateCrowd(state.t, state.excite);
+  if (gfx.level === 'low') { if (window.__crowdAnim !== false) updateCrowd(state.t, state.excite); }
+  else { crowdMat2.uniforms.uTime.value = state.t; crowdMat2.uniforms.uExcite.value = state.excite; crowdMat2.uniforms.uAnim.value = window.__crowdAnim === false ? 0 : 1; }
   flags.forEach((f, i) => { f.rotation.y = Math.sin(state.t * 5 + i) * 0.25; });
   clouds.forEach((c, i) => { c.position.x += dt * (0.5 + (i % 3) * 0.3); if (c.position.x > 130) c.position.x = -130; });
   if (state.finalT > 0) {
