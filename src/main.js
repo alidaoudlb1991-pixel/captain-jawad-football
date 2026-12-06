@@ -822,3 +822,8 @@ camera.position.copy(CAM_POS);
 camera.lookAt(CAM_LOOK);
 frame();
 window.__game = { state, camera, kick, ball, renderer, endShot, finalWin };
+
+// Step 8: register the offline service worker (only on the live https site, not in dev).
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', () => { navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {}); });
+}
