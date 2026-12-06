@@ -52,6 +52,14 @@
   .chip { background:linear-gradient(#ffffff,#e8f1ff) !important; box-shadow:0 3px 0 var(--ink), inset 0 2px 0 rgba(255,255,255,.9) !important; }
   .btn { background:linear-gradient(#ffe270,#ffc82a) !important; box-shadow:0 5px 0 var(--ink), inset 0 2px 0 rgba(255,255,255,.7) !important; }
   .btn:active { box-shadow:0 1px 0 var(--ink), inset 0 2px 0 rgba(255,255,255,.5) !important; }
+  /* Round 15 chunk 7: a soft sheen that sweeps the buttons and chips, and snappier panel presses (off on low) */
+  .btn, .chip { overflow:hidden; }
+  .chip { position:relative; }
+  .btn::after, .chip::after { content:""; position:absolute; top:-40%; bottom:-40%; width:36%; left:-60%; background:linear-gradient(105deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.75) 50%, rgba(255,255,255,0) 100%); transform:skewX(-18deg); animation:cjsheen 3.8s ease-in-out infinite; pointer-events:none; }
+  @keyframes cjsheen { 0%,55% { left:-60%; } 85%,100% { left:130%; } }
+  .lowfx .btn::after, .lowfx .chip::after { animation:none; display:none; }
+  #panel button { transition:transform .12s, background .2s, box-shadow .12s; }
+  #panel button:active { transform:scale(.93); }
   #goal.show:not(.miss) { filter:drop-shadow(0 0 18px rgba(255,210,63,.9)); }
   #goal { position:absolute; inset:0; display:flex; align-items:flex-start; padding-top:clamp(90px,17vh,170px); justify-content:center; font-family:'Lalezar','Cairo',sans-serif; font-size:clamp(60px,16vw,150px); color:var(--yellow); -webkit-text-stroke:4px var(--ink); paint-order:stroke fill; text-shadow:0 8px 0 var(--ink); opacity:0; transform:scale(.3) rotate(-6deg); pointer-events:none; }
   #chant { position:absolute; left:0; right:0; bottom:42%; text-align:center; font-family:'Lalezar','Cairo',sans-serif; font-size:clamp(26px,7vw,54px); color:#ffd23f; -webkit-text-stroke:5px #10203a; paint-order:stroke fill; text-shadow:0 4px 0 #10203a; opacity:0; pointer-events:none; letter-spacing:2px; }
