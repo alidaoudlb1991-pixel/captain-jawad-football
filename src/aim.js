@@ -37,6 +37,26 @@ export function landingX(yaw, spd, loft, spinY) {
   return b.velocity.x * 100;   // never got there: treat as very far to the side it was heading
 }
 
+// Fix round 2: the same simulation as landingX (untouched above), but it returns the arrival POINT -
+// where and how high the ball crosses the goal line. The keeper reads this to choose his dive.
+export function landingPoint(yaw, spd, loft, spinY) {
+  if (!simWorld) makeSim();
+  const b = simBall;
+  b.position.set(0, BALL_R, START_Z); b.quaternion.set(0, 0, 0, 1);
+  const dx = Math.sin(yaw), dz = -Math.cos(yaw);
+  b.velocity.set(dx * spd * Math.cos(loft), spd * Math.sin(loft) * 1.15 + 1.5, dz * spd * Math.cos(loft));
+  b.angularVelocity.set(-spd * 0.9, spinY, 0);
+  const dt = 1 / 60, k = 0.03;
+  for (let i = 0; i < 300; i++) {
+    const w = b.angularVelocity, v = b.velocity;
+    w.y *= 1 - 1.5 * dt;
+    b.applyForce(new CANNON.Vec3(k * (w.y * v.z - w.z * v.y), 0, k * (w.x * v.y - w.y * v.x)));
+    simWorld.step(1 / 240, dt, 8);
+    if (b.position.z < GOAL_Z) return { x: b.position.x, y: Math.max(0, b.position.y) };
+  }
+  return { x: b.velocity.x * 100, y: 1.2 };   // never got there: very far to its side, mid height
+}
+
 
 // Camera calibration: the swipe angle is measured on the screen, but the camera is lower and closer than in Step 2,
 // so the same finger angle points at a wider spot on the pitch. This scales the angle back so
