@@ -158,7 +158,63 @@ export function initStep2(ctx) {
   // goal: one of three happy moves (spin jump, arms crossed, bow). miss: a short sad slump, then back to normal
   function heroReact(scored) {
     if (!hero.p || !real.on) return;
-    hero.cel = { t: 0, scored, type: scored ? (celebN++) % 3 : -1 };
+    hero.cel = { t: 0, scored, type: scored ? (celebN++) % 4 : -1, z0: hero.p ? hero.p.root.position.z : 0 };   // Round 55: a 4th celebration (knee slide)
+  }
+  // Round 55: reactions to a goal or a save — the wall holds its head, the keeper slumps (conceded) or cheers
+  // (saved), and two friends sprint to Jawad and jump beside him. Poses and short root moves only: light work.
+  let reactT = -1, reactScored = false, cheerMates = null;
+  const CHEER_KITS = [
+    { shirt: 0x2fa8ff, shirtTrim: 0xffffff, shorts: 0x14233f, shortsTrim: 0xffffff, socks: 0x2fa8ff, socksTrim: 0xffffff, boots: 0x111111, hair: 1, hairColor: 0x2a1a0e, light: true },
+    { shirt: 0xffd23f, shirtTrim: 0x14233f, shorts: 0x14233f, shortsTrim: 0xffd23f, socks: 0xffd23f, socksTrim: 0x14233f, boots: 0x111111, hair: 1, hairColor: 0x111111, light: true },
+  ];
+  function react(scored) {
+    reactT = 0; reactScored = scored;
+    if (!scored) { k.joy = 1; return; }   // a save: the keeper's existing happy hop
+    if (real.A && real.on && !cheerMates) {
+      cheerMates = CHEER_KITS.map((kit) => { const p = createPlayer(real.A, kit); p.pose = {}; p.root.visible = false; scene.add(p.root); startPlayer(p, 'Idle_Loop'); return p; });
+    }
+    if (cheerMates && hero.p) {
+      const hx = hero.p.root.position.x, hz = hero.p.root.position.z;
+      cheerMates.forEach((p, i) => {
+        const side = i === 0 ? -1 : 1;
+        p.root.visible = true;
+        p.root.position.set(hx + side * 7, 0, hz + 1.5);
+        p.cheerSide = side;
+        p.actions.Idle_Loop.stop(); p.actions.Jog_Fwd_Loop.reset().play();
+      });
+    }
+  }
+  function reactUpdate(dt) {
+    if (reactT < 0) return;
+    reactT += dt;
+    const env = Math.min(1, reactT / 0.3) * Math.min(1, Math.max(0, (2.2 - reactT) / 0.4));
+    k.sad = reactScored ? env : 0;
+    if (real.on) {
+      for (const w of real.wall) w.pose.headHands = reactScored ? env : 0;
+      if (real.keeper) { real.keeper.pose.slump = reactScored ? env * 0.9 : 0; real.keeper.pose.bow = reactScored ? env * 0.35 : 0; }
+    }
+    if (cheerMates && reactScored && hero.p) {
+      const hx = hero.p.root.position.x, hz = hero.p.root.position.z;
+      cheerMates.forEach((p) => {
+        if (!p.root.visible) return;
+        const side = p.cheerSide, tx = hx + side * 0.95, tz = hz;
+        const dx = tx - p.root.position.x, dz = tz - p.root.position.z, d = Math.hypot(dx, dz);
+        if (reactT < 1.4 && d > 0.15) { const f = Math.min(1, dt * 7); p.root.position.x += dx * f; p.root.position.z += dz * f; p.root.rotation.y = Math.atan2(dx, dz); }
+        else {
+          if (p.actions.Jog_Fwd_Loop.isRunning()) { p.actions.Jog_Fwd_Loop.stop(); p.actions.Idle_Loop.reset().play(); }
+          const jt = Math.max(0, reactT - 1.2);
+          p.root.position.y = Math.abs(Math.sin(jt * 5.5)) * 0.35 * env;
+          p.pose.armsUp = env * 0.9;
+          p.root.rotation.y = Math.PI;   // face the camera like the celebrating hero
+        }
+        p.mixer.update(dt); applyPose(p, p.pose);
+      });
+    }
+    if (reactT > 2.6) {
+      reactT = -1; k.sad = 0;
+      if (real.on) { for (const w of real.wall) w.pose.headHands = 0; if (real.keeper) { real.keeper.pose.slump = 0; real.keeper.pose.bow = 0; } }
+      if (cheerMates) cheerMates.forEach((p) => { p.root.visible = false; p.root.position.y = 0; p.pose.armsUp = 0; });
+    }
   }
   function heroReset() {
     if (!hero.p) return; hero.t = -1; hero.cel = null; hero.p.pose = { kick: null };
@@ -198,9 +254,15 @@ export function initStep2(ctx) {
           const turn = Math.min(1, t / 0.35), te = turn * turn * (3 - 2 * turn), back = Math.min(1, Math.max(0, (t - (dur - 0.35)) / 0.35));
           h.root.rotation.y = Math.PI * (1 - te + back);
           if (c.type === 1) { h.pose.cross = Math.max(0, env); h.root.position.y = Math.abs(Math.sin(t * 5)) * 0.06 * env; }
+          else if (c.type === 3) {   // Round 55: knee slide — drop to the knees and slide toward the goal leaning back
+            const u = Math.min(1, t / 0.55), e = u * u * (3 - 2 * u), settle = Math.min(1, Math.max(0, (t - 1.6) / 0.5));
+            h.root.position.z = c.z0 - 1.5 * e * (1 - settle);
+            h.root.position.y = -0.3 * e * (1 - settle);
+            h.pose.kneel = e * (1 - settle); h.pose.armsUp = 0.9 * env; h.pose.bow = -0.35 * e * (1 - settle);
+          }
           else { h.pose.bow = Math.max(0, Math.min(1, (t - 0.3) / 0.4) * Math.min(1, (dur - 0.35 - t) / 0.4)); }
         }
-        if (t > dur) { h.root.position.y = 0; h.root.rotation.y = Math.PI; h.pose.armsUp = 0; h.pose.cross = 0; h.pose.bow = 0; hero.cel = null; }
+        if (t > dur) { h.root.position.y = 0; h.root.rotation.y = Math.PI; h.pose.armsUp = 0; h.pose.cross = 0; h.pose.bow = 0; h.pose.kneel = 0; hero.cel = null; }
       } else {
         const dur = 1.5; h.pose.slump = Math.min(1, t / 0.35) * Math.min(1, (dur - t) / 0.35);
         if (t > dur) { h.pose.slump = 0; hero.cel = null; }
@@ -440,7 +502,8 @@ export function initStep2(ctx) {
     k.arms += (armTarget - k.arms) * Math.min(1, dt * 12);
     K.armL.rotation.z = k.arms; K.armR.rotation.z = k.arms;
     k.joy = Math.max(0, k.joy - dt * 1.5);
-    K.head.position.y = 0.98 + Math.sin(k.joy * Math.PI) * 0.15;
+    K.head.position.y = 0.98 + Math.sin(k.joy * Math.PI) * 0.15 - (k.sad || 0) * 0.16;   // Round 55: head drops a touch when he concedes
+    keeper.rotation.x = (k.sad || 0) * 0.12;                                            // and he bows forward a little, funny not sad
     keeperBlob.position.x = k.x; keeperBlob.scale.setScalar(clamp(1 - (k.y - 1.05) * 0.4, 0.5, 1));
     if (real.on) {
       kPivot.position.set(k.x, k.y + kExtra, KEEPER_Z); kPivot.rotation.z = k.tilt;
@@ -455,13 +518,16 @@ export function initStep2(ctx) {
       for (const w of real.wall) { w.root.position.y = Math.max(0, hp) * 0.45; w.pose.armsUp = Math.max(0, hp) * 0.75; w.mixer.update(dt); applyPose(w, w.pose); }
     }
     if (real.on && real.mate && real.mate.root.visible) { real.mate.mixer.update(dt); applyPose(real.mate, real.mate.pose); }
+    reactUpdate(dt);
     heroUpdate(dt);
     lowRings.forEach((r, i) => r.scale.setScalar(1 + Math.sin(k.t * 3 + i) * 0.04));
     if (starTarget.visible) { starTarget.rotation.z = Math.sin(k.t * 1.6) * 0.1; starTarget.scale.setScalar(1 + Math.sin(k.t * 3) * 0.05); }
   }
-  function onReset() { state.saved = false; k.dive = null; heroReset(); }
+  function onReset() { state.saved = false; k.dive = null; k.sad = 0; reactT = -1; if (cheerMates) cheerMates.forEach((p) => { p.root.visible = false; p.root.position.y = 0; p.pose.armsUp = 0; }); heroReset(); }
   function addStar() { state.stars = (state.stars || 0) + 1; if (stars) stars.textContent = state.stars; }
   const configure = (c) => { transient = !!c; setStarTarget(false); if (c) Object.assign(settings, c); else Object.assign(settings, JSON.parse(localStorage.getItem('cj_settings') || '{}')); apply(); transient = false; };
-  return { keeperSize, wallMove, configure, fixed, update, onKick, onReset, bonus, addStar, heroKick, heroReact, hero, setMate, setStarTarget, playerAssets: () => real.A };
+  // Round 55: the replay recorder needs the keeper rig (pivot + skinned or cartoon keeper) to record and replay the dive
+  const keeperRig = () => ({ pivot: kPivot, realK: real.on ? real.keeper : null, cartoon: keeper, KEEPER_Z });
+  return { keeperSize, wallMove, configure, fixed, update, onKick, onReset, bonus, addStar, heroKick, heroReact, react, hero, setMate, setStarTarget, playerAssets: () => real.A, keeperRig };
   // (playerAssets lets attack mode clone the same free Quaternius models)
 }
