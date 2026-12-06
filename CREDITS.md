@@ -58,3 +58,6 @@
 
 ## Round 16 (attack mode)
 - No new external assets. Teammates and defenders reuse the already-credited Quaternius player models and animations (cloned in code); names are Ali's friends list, first name + surname initial only, teammates only. The V lines, best-mate circle, golden star and coach messages are code.
+
+## Round 55 (filming and reactions)
+- No new external assets. The replay, camera moves, crowd wave and gasp, player reactions, knee-slide celebration, star pop and coin flight are all code on top of the already-credited Quaternius player models and the generated Round 15 crowd. The "آآآه", groan and star tick sounds are synthesized with the Web Audio API like all other sounds. Nothing to licence.
