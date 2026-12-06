@@ -61,6 +61,11 @@ function applyGfx() {
   gfx.grade.enabled = lv !== 'low';
   const wantShadow = (lv === 'high' || lv === 'ultra') && gfx.degrade === 0 ? 2048 : 1024;   // Round 15: sharper soft shadows on high/ultra, the ladder drops them back to 1024
   if (sun.shadow.mapSize.x !== wantShadow) { sun.shadow.mapSize.set(wantShadow, wantShadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  if (gfx.grass) {   // side grass: full on high/ultra, a lighter half on medium, hidden on low or when the ladder says so
+    const on = window.__gfxExtras !== false && lv !== 'low';
+    gfx.grass.visible = on;
+    if (on) gfx.grass.count = lv === 'medium' ? 300 : gfx.grass.userData.total;
+  }
 }
 function setSamples(n) {
   [gfx.composer.renderTarget1, gfx.composer.renderTarget2].forEach((t) => { if (t.samples !== n) { t.samples = n; t.dispose(); } });
@@ -80,7 +85,7 @@ function adapt(fps) {
     adaptSt.down = 0;
     if (DPR > 1) { setDPR(DPR - 0.25); }
     else if (gfx.degrade === 0) { gfx.degrade = 1; sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-    else if (gfx.degrade === 1) { gfx.degrade = 2; window.__gfxExtras = false; }   // ball trail and side grass check this flag
+    else if (gfx.degrade === 1) { gfx.degrade = 2; window.__gfxExtras = false; if (gfx.grass) gfx.grass.visible = false; }   // ball trail and side grass check this flag
     else if (gfx.degrade === 2) { gfx.degrade = 3; window.__crowdAnim = false; }   // the crowd animation checks this flag
   } else { adaptSt.up = 0; adaptSt.down = 0; }
 }
@@ -167,7 +172,7 @@ scene.add(rim);
 
 // ---------- pitch ----------
 function pitchTexture() {
-  const W = 1536, H = 2106; // 70m x 96m
+  const W = 2048, H = 2816; // 70m x 96m, Round 15: sharper
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d');
@@ -176,7 +181,7 @@ function pitchTexture() {
     const y0 = (i * H) / stripes, h = H / stripes + 1;
     const gr = g.createLinearGradient(0, y0, 0, y0 + h);
     const a = i % 2 ? COLORS.grassDark : COLORS.grassLight, b = i % 2 ? '#3fae43' : '#62d04f';
-    gr.addColorStop(0, a); gr.addColorStop(0.5, b); gr.addColorStop(1, a);
+    gr.addColorStop(0, a); gr.addColorStop(0.35, b); gr.addColorStop(0.65, b); gr.addColorStop(1, a);   // softer mow-line blend
     g.fillStyle = gr; g.fillRect(0, y0, W, h);
   }
   // big soft patches so the grass is not one flat color
@@ -199,20 +204,28 @@ function pitchTexture() {
   const eg = g.createLinearGradient(0, 0, W, 0);
   eg.addColorStop(0, 'rgba(0,50,10,0.28)'); eg.addColorStop(0.12, 'rgba(0,50,10,0)'); eg.addColorStop(0.88, 'rgba(0,50,10,0)'); eg.addColorStop(1, 'rgba(0,50,10,0.28)');
   g.fillStyle = eg; g.fillRect(0, 0, W, H);
-  g.strokeStyle = COLORS.line; g.lineWidth = 10; g.lineCap = 'round';
+  // field lines: a soft edge (wide faint pass, then the crisp pass) so they sit in the grass
+  const line = (fn) => { g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 16; fn(); g.strokeStyle = COLORS.line; g.lineWidth = 10; fn(); };
+  g.lineCap = 'round';
   const m = W / 70; // px per meter
   const zpx = (z) => (z + 53) * m;  // plane covers z from -53 to +43
   const xpx = (x) => W / 2 + x * m;
   // goal-end lines
-  g.strokeRect(xpx(-33), zpx(-30) , 66 * m, 70 * m);
-  g.strokeRect(xpx(-14), zpx(-30), 28 * m, 13 * m);      // penalty box
-  g.strokeRect(xpx(-7), zpx(-30), 14 * m, 5 * m);        // small box
+  line(() => g.strokeRect(xpx(-33), zpx(-30) , 66 * m, 70 * m));
+  line(() => g.strokeRect(xpx(-14), zpx(-30), 28 * m, 13 * m));      // penalty box
+  line(() => g.strokeRect(xpx(-7), zpx(-30), 14 * m, 5 * m));        // small box
   g.fillStyle = COLORS.line;
   g.beginPath(); g.arc(xpx(0), zpx(-12), 0.4 * m, 0, Math.PI * 2); g.fill();      // penalty spot where the ball starts
-  g.beginPath(); g.arc(xpx(0), zpx(-17), 6 * m, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+  line(() => { g.beginPath(); g.arc(xpx(0), zpx(-17), 6 * m, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke(); });
+  // Round 15: center circle and corner arcs, clearer
+  line(() => { g.beginPath(); g.arc(xpx(0), zpx(10), 9.15 * m, 0, Math.PI * 2); g.stroke(); });
+  g.beginPath(); g.arc(xpx(0), zpx(10), 0.35 * m, 0, Math.PI * 2); g.fill();
+  [[-33, -30, 0], [33, -30, Math.PI / 2], [-33, 40, -Math.PI / 2], [33, 40, Math.PI]].forEach(([cx, cz, a0]) => {
+    line(() => { g.beginPath(); g.arc(xpx(cx), zpx(cz), 1 * m, a0, a0 + Math.PI / 2); g.stroke(); });
+  });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
+  t.anisotropy = 16;   // Round 15: keeps the grass detailed at a low camera angle
   return t;
 }
 const pitch = new THREE.Mesh(new THREE.PlaneGeometry(70, 96), new THREE.MeshToonMaterial({ map: pitchTexture(), gradientMap }));
@@ -223,6 +236,37 @@ scene.add(pitch);
 const outer = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), toon(COLORS.grassOuter));
 outer.rotation.x = -Math.PI / 2; outer.position.y = -0.02; outer.receiveShadow = true;
 scene.add(outer);
+
+// Round 15: tufts of real 3D grass, but only along the edges and behind the goal - never near the camera or the shooting lane
+const grass3d = (() => {
+  const N = 800;
+  const geo = new THREE.ConeGeometry(0.09, 0.5, 5);
+  geo.translate(0, 0.25, 0);
+  const mat = new THREE.MeshToonMaterial({ color: 0xffffff, gradientMap });
+  const im = new THREE.InstancedMesh(geo, mat, N);
+  const dummy = new THREE.Object3D(), col = new THREE.Color();
+  let i = 0;
+  const put = (x, z) => {
+    if (i >= N) return;
+    dummy.position.set(x, 0, z);
+    dummy.rotation.set((Math.random() - 0.5) * 0.25, Math.random() * Math.PI, (Math.random() - 0.5) * 0.25);
+    dummy.scale.setScalar(0.7 + Math.random() * 0.6);
+    dummy.updateMatrix();
+    im.setMatrixAt(i, dummy.matrix);
+    im.setColorAt(i, col.set(Math.random() > 0.5 ? 0x4cb648 : 0x6ed05e).offsetHSL(0, 0, (Math.random() - 0.5) * 0.06));
+    i++;
+  };
+  for (let k = 0; k < 300; k++) put(-34.5 + Math.random() * 4.5, -52 + Math.random() * 94);   // left edge
+  for (let k = 0; k < 300; k++) put(30 + Math.random() * 4.5, -52 + Math.random() * 94);      // right edge
+  for (let k = 0; k < 200; k++) put(-20 + Math.random() * 40, -36.5 + Math.random() * 4.5);   // behind the goal
+  im.count = i;
+  im.userData.total = i;
+  im.visible = false;   // the quality switch shows it (high/ultra full, medium half, low off)
+  im.instanceMatrix.needsUpdate = true;
+  scene.add(im);
+  return im;
+})();
+gfx.grass = grass3d;
 
 // ---------- goal ----------
 const goal = new THREE.Group();
