@@ -308,6 +308,7 @@ export function initStep2(ctx) {
   const lowRings = [];
   for (const [x, y] of TARGETS.slice(2)) {
     const r = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 10, 32), toon(COLORS.orange));
+    r.name = 'cornerRing';
     r.material.depthTest = false; r.renderOrder = 20;   // always drawn on top, so the wall never hides it
     r.position.set(x, y, -0.05); goal.add(r); lowRings.push(r);
   }
@@ -327,7 +328,7 @@ export function initStep2(ctx) {
     starTarget.position.set(STAR_AT[0], STAR_AT[1], -0.05);
     starTarget.visible = false; goal.add(starTarget);
   }
-  const setStarTarget = (on) => { starTarget.visible = !!on; };
+  const setStarTarget = (on) => { starTarget.visible = !!on; goal.traverse((o) => { if (o.name === 'cornerRing') o.visible = !on; }); };   // star up = corner rings rest visually too, so the star is the only target in sight
   const bonus = (cross) => !!cross && (starTarget.visible
     ? Math.hypot(cross.x - STAR_AT[0], cross.y - STAR_AT[1]) < 0.75 + BOOST.ring
     : TARGETS.some(([x, y]) => Math.hypot(cross.x - x, cross.y - y) < 0.6 + BOOST.ring));
