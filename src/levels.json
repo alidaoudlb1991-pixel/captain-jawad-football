@@ -35,6 +35,18 @@
    "name": "كأس العالم",
    "color": "#ffd23f",
    "stars": 40
+  },
+  {
+   "id": 7,
+   "name": "الهجمة الكاملة",
+   "color": "#37c978",
+   "stars": 70
+  },
+  {
+   "id": 8,
+   "name": "هجمات الأبطال",
+   "color": "#ff8c42",
+   "stars": 70
   }
  ],
  "levels": [
@@ -443,6 +455,239 @@
    "cones": false,
    "two": 4,
    "three": "curve"
+  },
+  {
+   "id": 31,
+   "world": 7,
+   "name": "أول هجمة",
+   "goal": "مرّر لجود وسجّل بقدمه",
+   "keeper": 1,
+   "wall": 0,
+   "tries": 10,
+   "need": 1,
+   "cones": false,
+   "two": 1,
+   "three": "star",
+   "attack": {
+    "passes": 1,
+    "mates": [
+     "جود د"
+    ],
+    "def": []
+   }
+  },
+  {
+   "id": 32,
+   "world": 7,
+   "name": "هجمة تحت ضغط",
+   "goal": "مرّر لإيليا وسجّل بقدمه قبل أن يصل المدافع",
+   "keeper": 1,
+   "wall": 0,
+   "tries": 10,
+   "need": 1,
+   "cones": false,
+   "two": 2,
+   "three": "star",
+   "attack": {
+    "passes": 1,
+    "mates": [
+     "إيليا ن"
+    ],
+    "def": [
+     "press"
+    ]
+   }
+  },
+  {
+   "id": 33,
+   "world": 7,
+   "name": "تمريرتان",
+   "goal": "مرّر لجود ثم لكريم وسجّل بقدم كريم",
+   "keeper": 2,
+   "wall": 0,
+   "tries": 12,
+   "need": 1,
+   "cones": false,
+   "two": 2,
+   "three": "star",
+   "attack": {
+    "passes": 2,
+    "mates": [
+     "جود د",
+     "كريم"
+    ],
+    "def": []
+   }
+  },
+  {
+   "id": 34,
+   "world": 7,
+   "name": "وسط المراقبة",
+   "goal": "مرّر لإيليا ثم لمحمد وسجّل بقدم محمد",
+   "keeper": 2,
+   "wall": 0,
+   "tries": 12,
+   "need": 1,
+   "cones": false,
+   "two": 3,
+   "three": "star",
+   "attack": {
+    "passes": 2,
+    "mates": [
+     "إيليا ن",
+     "محمد خ"
+    ],
+    "def": [
+     "mark",
+     "mark"
+    ]
+   }
+  },
+  {
+   "id": 35,
+   "world": 7,
+   "name": "الهجمة الكاملة",
+   "goal": "ثلاث تمريرات: جود وحكيم ومحمد، وسجّل بقدم محمد",
+   "keeper": 3,
+   "wall": 0,
+   "tries": 14,
+   "need": 1,
+   "cones": false,
+   "two": 3,
+   "three": "star",
+   "attack": {
+    "passes": 3,
+    "mates": [
+     "جود د",
+     "حكيم ش",
+     "محمد ش"
+    ],
+    "def": [
+     "press"
+    ]
+   }
+  },
+  {
+   "id": 36,
+   "world": 8,
+   "name": "اللفة الذكية",
+   "goal": "مرّر كرة ملفوفة حول المدافع وسجّل بقدم جواد دي",
+   "keeper": 2,
+   "wall": 0,
+   "tries": 12,
+   "need": 1,
+   "cones": false,
+   "two": 2,
+   "three": "star",
+   "attack": {
+    "passes": 1,
+    "mates": [
+     "جواد دي"
+    ],
+    "def": [
+     "block"
+    ],
+    "curvePass": true
+   }
+  },
+  {
+   "id": 37,
+   "world": 8,
+   "name": "هجمة الأبطال",
+   "goal": "مرّر لكريم ثم لحكيم وسجّل بقدم حكيم",
+   "keeper": 3,
+   "wall": 0,
+   "tries": 12,
+   "need": 1,
+   "cones": false,
+   "two": 3,
+   "three": "star",
+   "attack": {
+    "passes": 2,
+    "mates": [
+     "كريم",
+     "حكيم ش"
+    ],
+    "def": [
+     "mark",
+     "press"
+    ]
+   }
+  },
+  {
+   "id": 38,
+   "world": 8,
+   "name": "واحدة اتنين",
+   "goal": "مرّر لحكيم واسترجعها وسجّل بقدم جواد",
+   "keeper": 3,
+   "wall": 0,
+   "tries": 12,
+   "need": 1,
+   "cones": false,
+   "two": 2,
+   "three": "star",
+   "attack": {
+    "passes": 2,
+    "mates": [
+     "حكيم ش",
+     "جواد"
+    ],
+    "def": [
+     "press",
+     "mark"
+    ]
+   }
+  },
+  {
+   "id": 39,
+   "world": 8,
+   "name": "تحت الحصار",
+   "goal": "ثلاث تمريرات وسط المدافعين وسجّل بقدم إيليا",
+   "keeper": 3,
+   "wall": 0,
+   "tries": 14,
+   "need": 1,
+   "cones": false,
+   "two": 3,
+   "three": "star",
+   "attack": {
+    "passes": 3,
+    "mates": [
+     "جود د",
+     "محمد خ",
+     "إيليا ن"
+    ],
+    "def": [
+     "mark",
+     "mark",
+     "press"
+    ]
+   }
+  },
+  {
+   "id": 40,
+   "world": 8,
+   "name": "الهجمة الذهبية",
+   "goal": "مرّر لكريم ثم لجود وسجّل بقدم جود في النجمة الذهبية",
+   "keeper": 3,
+   "wall": 0,
+   "tries": 14,
+   "need": 1,
+   "cones": false,
+   "two": 2,
+   "three": "star",
+   "attack": {
+    "passes": 2,
+    "mates": [
+     "كريم",
+     "جود د"
+    ],
+    "def": [
+     "press",
+     "press",
+     "mark"
+    ]
+   }
   }
  ]
 }
