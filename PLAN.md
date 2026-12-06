@@ -37,7 +37,7 @@
 - [ ] الخطوة 5: العملات والمتجر والترقيات
 - [x] الخطوة 6: الواجهة العربية وتجربة الطفل (تنتظر فحص علي)
 - [x] الخطوة 7: المؤثرات والاحتفالات (تنتظر فحص علي)
-- [ ] الخطوة 8: الأداء والتجربة النهائية
+- [x] الخطوة 8: الأداء والتجربة النهائية (تنتظر فحص علي)
 
 ## سجل التنفيذ
 ### الخطوة 1 (مكتملة)
@@ -359,6 +359,13 @@ Toon Shading بتدرج 3 إلى 4 درجات (Gradient Map) مع حدود سو�
 - Fix: the chant text sat behind the coach bubble; moved up to bottom:42% so both show.
 - Chunk C: winning level 30 (the final) plays the big celebration: the hero turns to the camera and lifts a gold cup (built from code shapes), fireworks and confetti for about 8 seconds, a banner "مبروك يا جواد، أنت بطل العالم! 🏆" under the level bar, then the champion card with the same message. src/levels.js delays the card 9 s for the final only.
 - Not tested on a real phone; sound volume is an estimate.
+
+## Step 8: performance, quality levels, PWA (built in chunks A, B, C, waiting for Ali's check)
+- Rollback tag: step8-before.
+- Chunk A: three quality levels (high / medium / low) in settings (src/look.js, src/settings.js): low switches to lighter materials, simpler sky and light, no post-processing glow. Default picks by device power. Thresholds are estimates. Fix found while testing: at low quality the hero and keeper vanished (they were tied to the light-effects flag); decoupled in src/step2.js. Also the developer line "المطور: أبو جواد" on the start screen and in settings, requested by Ali.
+- Chunk B: the game is now a PWA (public/manifest.webmanifest, public/sw.js): name "مغامرة كابتن جواد", Arabic RTL, standalone display, theme color sky blue. Home-screen icons (192, 512, maskable, apple-touch) made from Ali's approved cartoon portrait of Jawad, in public/icons/. Service worker caches the game's own files after the first visit; verified live: the game loads and plays with the network fully cut. Cache version cj-v8 must be bumped on every future release.
+- Chunk C: full self-audit of steps 0-7 on the live game (all 30 levels winnable with stars, coins and unlocks; shop, skills, cups, fail path, coach, audio persistence, reset, 320px and landscape layouts, pass and wind levels all verified). Small fix: level-menu bar no longer wraps (#lv-menu white-space:nowrap). Final checklist and home-screen install instructions sent to Ali.
+- Remaining: nothing. Waiting for Ali's check and word on the quality defaults and the install steps.
 
 ## Planned: hero portrait on profile screens (waiting for Ali's go, not built)
 - Ali sent a cartoon illustration of a boy footballer (red kit, number 10, thumbs up). It is the hero's portrait/avatar on the player card, at the power meter, in the skill details screen and in the clothing-change screen (and other hero-profile screens). It is an illustration, not a photo, so it can live in the public repo. It is only a portrait: the 3D hero is unchanged. If no portrait is available, a default avatar shows.
