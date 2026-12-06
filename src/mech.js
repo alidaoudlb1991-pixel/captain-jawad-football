@@ -47,12 +47,15 @@ export function initMech({ scene, ball, state, s2, GOAL_Z, say }) {
   const fill = new THREE.MeshBasicMaterial({ color: 0xff4fa0, depthTest: false, transparent: true, opacity: 0.18, side: THREE.DoubleSide });
   function makeFrame(w, h) {
     const g = new THREE.Group(); const th = 0.09;
-    const bar = (bw, bh, x, y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.05), mat); m.position.set(x, y, 0); m.renderOrder = 22; g.add(m); };
+    const fm = mat.clone(), ff = fill.clone();   // per-frame materials, so a goal can flash only the frame that was hit
+    const bar = (bw, bh, x, y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.05), fm); m.position.set(x, y, 0); m.renderOrder = 22; g.add(m); };
     bar(w, th, 0, h); bar(w, th, 0, 0.02); bar(th, h, -w / 2, h / 2); bar(th, h, w / 2, h / 2);
-    const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), fill); f.position.y = h / 2; f.renderOrder = 21; g.add(f);
+    const f = new THREE.Mesh(new THREE.PlaneGeometry(w, h), ff); f.position.y = h / 2; f.renderOrder = 21; g.add(f);
+    g.userData.mats = [fm, ff];
     g.position.z = GOAL_Z + 0.4; frames.add(g); return g;
   }
-  const WIN_H = 1.5;
+  const WIN_H = 1.5, BALL_R = 0.14, FRAME_Z = GOAL_Z + 0.4;
+  let prevZ = null, prevX = 0, prevY = 0, flashT = 0, flashG = null;
   let wins = [];   // { g, w, cx() }
   function setWins(list) {
     while (frames.children.length) frames.remove(frames.children[0]);
@@ -104,7 +107,7 @@ export function initMech({ scene, ball, state, s2, GOAL_Z, say }) {
   }
   function newShot() {
     passed = false; setNote();
-    state.winHit = undefined;
+    state.winHit = undefined; prevZ = null;
     if (mode === 'wind') wind = (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 0.4);
     else if (mode === 'rain') wind = (Math.random() < 0.5 ? -1 : 1) * 0.35;
     else wind = 0;
@@ -154,8 +157,23 @@ export function initMech({ scene, ball, state, s2, GOAL_Z, say }) {
     if (mode === 'jumpwall') s2.wallMove(0, 0.8 * Math.pow(Math.max(0, Math.sin(t * 2.2)), 2));
     if (mode === 'movers') s2.wallMove(Math.sin(t * 1.1) * 1.7, 0);
     if (wins.length) for (const w of wins) w.g.position.x = w.cx();
-    if (wins.length && state.cross && state.winHit === undefined) {
-      state.winHit = wins.some((w) => Math.abs(state.cross.x - w.cx()) < w.w / 2 && state.cross.y < WIN_H);
+    // fix round 2: the goal-inside-the-small-frame decision is made exactly when the ball crosses the frame plane
+    // (z = GOAL_Z + 0.4), with a linear interpolation between the two physics steps around the crossing, and it is
+    // ready BEFORE endShot can run. Generous kid tolerance: the ball's own radius plus 10 cm counts as in.
+    if (wins.length && state.phase === 'flying' && state.winHit === undefined) {
+      const bx = ball.position.x, by = ball.position.y, bz = ball.position.z;
+      if (prevZ !== null && prevZ > FRAME_Z && bz <= FRAME_Z) {
+        const tt = (FRAME_Z - prevZ) / (bz - prevZ);
+        const cx = prevX + (bx - prevX) * tt, cy = prevY + (by - prevY) * tt;
+        const hitW = wins.find((w) => Math.abs(cx - w.cx()) < w.w / 2 + BALL_R + 0.1 && cy < WIN_H + BALL_R + 0.1);
+        state.winHit = !!hitW;
+        if (hitW) { flashT = 0.9; flashG = hitW.g; flashG.userData.mats.forEach((m) => m.color.setHex(0x39d353)); say('هدف في المرمى الصغير!'); }
+      }
+      prevZ = bz; prevX = bx; prevY = by;
+    }
+    if (flashT > 0) {   // green flash on the hit frame, then back to pink
+      flashT -= dt;
+      if (flashT <= 0 && flashG) { flashG.userData.mats.forEach((m) => m.color.setHex(0xff4fa0)); flashG = null; }
     }
   }
   return {
