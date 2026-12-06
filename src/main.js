@@ -414,7 +414,8 @@ function placeBoards(count, spanX, z, rotY, x0 = 0) {
     const d = boardDefs[(i + Math.floor(Math.abs(x0) / 7)) % boardDefs.length];
     const front = new THREE.MeshToonMaterial({ map: boardTexture(...d), gradientMap });
     boardMats.push(front);
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1.2, 0.25), [toon(0xffffff), toon(0xffffff), toon(0xffffff), toon(0xffffff), front, toon(0x99a)]);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, 1.2, 0.25), [toon(0xffffff), toon(0xffffff), toon(0xffffff), toon(0xffffff), front, toon(0x9999aa)]);
+    // Round 18 fix above: the back face was 0x99a = deep navy (not grey 0x9999aa) - it showed as a navy band from the attack camera
     const local = -spanX / 2 + w * (i + 0.5);
     m.position.set(x0 + Math.cos(rotY) * local, 0.6, z - Math.sin(rotY) * local);
     m.rotation.y = rotY; m.castShadow = true;
@@ -864,6 +865,14 @@ let look = null;
 function resetBall() {
   clearTimeout(resetTimer);
   if (s2) s2.onReset();
+  if (attack && attack.active()) {   // Round 18 fix: inside an attack level the attack owns the restart -
+    // ball, carrier and phase go back to the attack's start point, never to the classic shot spot
+    attack.onReset();
+    state.pending = null; state.scored = false; state.shotFrom = null;
+    hintEl.style.opacity = state.hintDone ? 0 : 1;
+    trail.forEach((m) => (m.visible = false));
+    return;
+  }
   if (attack) attack.onReset();
   ball.position.set(BALL_START.x, BALL_START.y, BALL_START.z);
   ball.velocity.setZero(); ball.angularVelocity.setZero();
@@ -1091,6 +1100,7 @@ function physicsStep(dt) {
   if (state.phase === 'replay') return;   // Round 55: the replay drives the ball and keeper by hand
   s2.fixed(dt); mech.fixed(dt);
   if (attack) attack.fixed(dt);
+  if (attack) attack.update(dt);   // Round 18 fix: this call was missing - the mates' and defenders' mixers never advanced, so they stood in a frozen T-pose
   if (state.phase === 'flying' || state.phase === 'done' || state.phase === 'atkpass') {
     // Magnus effect: a sideways push from the spin, which makes the curve
     const w = ball.angularVelocity, v = ball.velocity;
@@ -1342,6 +1352,10 @@ function onResize() {
   sizeTrail();
 }
 window.addEventListener('resize', onResize);
+// Round 18 fix: in-app browsers (Telegram) change the visible height late and skip the normal resize event -
+// listen to the visual viewport and orientation too, so the canvas always fills the area and touches map right
+window.addEventListener('orientationchange', () => setTimeout(onResize, 250));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', onResize);
 // Round 55: pause when the app goes to the background, so the physics clock never jumps on return
 let hiddenPause = false;
 document.addEventListener('visibilitychange', () => {
