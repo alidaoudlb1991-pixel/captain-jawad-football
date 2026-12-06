@@ -12,8 +12,9 @@ import { computePass, setCurveGain, camBasis } from './aimAttack.js';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
 
-// where the attack starts and where mates stand (pitch meters, goal at z=-30)
-const CARRIER_HOME = { x: 0, z: -13.5 };
+// where the attack starts by default (Round 18: midfield, not the box) and where mates stand (pitch meters, goal at z=-30)
+// levels.json can give each attack level its own `start` {x,z} for the ball carrier (wing, box edge, ...)
+const DEFAULT_START = { x: 0, z: 5 };
 const MATE_SPOTS = {
   1: [{ x: 3.0, z: -19.5 }],
   2: [{ x: -2.4, z: -18.5 }, { x: 2.4, z: -23 }],
@@ -96,7 +97,7 @@ export function initAttack(ctx) {
     defKinds.forEach((kind, i) => {
       let home;
       if (kind === 'press') home = PRESS_SPOTS[pressN++ % PRESS_SPOTS.length];
-      else if (kind === 'block') { const m = S.mates[0]; home = { x: m.home.x * 0.55, z: CARRIER_HOME.z + (m.home.z - CARRIER_HOME.z) * 0.55 }; }
+      else if (kind === 'block') { const m = S.mates[0]; home = { x: m.home.x * 0.55, z: S.start.z + (m.home.z - S.start.z) * 0.55 }; }
       else { const m = S.mates[markN++ % S.mates.length]; home = { x: m.home.x * 0.88, z: m.home.z + 1.3 }; }
       const body = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: matDef });
       body.addShape(new CANNON.Box(new CANNON.Vec3(0.3, 0.9, 0.24)));
@@ -111,7 +112,7 @@ export function initAttack(ctx) {
   // models. Retry here until every mate and defender has his body on the pitch (logic already runs).
   function ensureModels() {
     if (!s2.playerAssets()) return;
-    if (S.needHeroPlace && s2.hero.p) { S.needHeroPlace = false; if (S.carrier === 'hero') { place(s2.hero.p, CARRIER_HOME.x, CARRIER_HOME.z, Math.PI); } }
+    if (S.needHeroPlace && s2.hero.p) { S.needHeroPlace = false; if (S.carrier === 'hero') { place(s2.hero.p, S.start.x, S.start.z, Math.PI); } }
     S.mates.forEach((m, i) => { if (!m.p) { m.p = m.hero ? s2.hero.p : makeFriend(m.name, i); if (m.p && !m.hero) place(m.p, m.home.x, m.home.z); } });
     S.defs.forEach((d, i) => { if (!d.p) { d.p = makeDef(i); if (d.p) place(d.p, d.body.position.x, d.body.position.z); } });
   }
@@ -119,11 +120,11 @@ export function initAttack(ctx) {
   function beginAttempt() {
     const hero = s2.hero.p;
     S.carrier = 'hero'; S.receiver = -1; S.passes = 0; S.cutT = 0; S.didCurve = false; S.kickT = -1; S.shotReady = false; S.swipe = null; S.best = -1;
-    if (hero) { place(hero, CARRIER_HOME.x, CARRIER_HOME.z, Math.PI); hero.pose = { kick: null }; }
+    if (hero) { place(hero, S.start.x, S.start.z, Math.PI); hero.pose = { kick: null }; }
     else S.needHeroPlace = true;   // assets still loading: place him the moment his model arrives (fixed() checks)
     S.mates.forEach((m) => { if (!m.hero) place(m.p, m.home.x, m.home.z); if (m.p) { m.p.actions.Jog_Fwd_Loop.stop(); m.p.actions.Idle_Loop.reset().play(); } m.speed = 0; });   // the hero starts at the carrier spot even when he is also listed as a mate
     S.defs.forEach((d) => { place(d.p, d.home.x, d.home.z); d.body.position.set(d.home.x, 0.9, d.home.z); d.body.velocity.setZero(); });
-    ball.position.set(CARRIER_HOME.x, 0.14, CARRIER_HOME.z + 0.42);
+    ball.position.set(S.start.x, 0.14, S.start.z + 0.42);
     ball.velocity.setZero(); ball.angularVelocity.setZero(); ball.quaternion.set(0, 0, 0, 1);
     state.phase = 'atkidle'; state.pending = null; state.scored = false;
     S.phase = 'await'; S.camT = 0;
@@ -131,6 +132,7 @@ export function initAttack(ctx) {
 
   function start(level) {
     S.level = level; S.active = true; group.visible = true;
+    S.start = (level.start && typeof level.start.x === 'number' && typeof level.start.z === 'number') ? { x: level.start.x, z: level.start.z } : { x: DEFAULT_START.x, z: DEFAULT_START.z };   // Round 18
     s2.configure({ keeper: level.keeper || 1, wall: 0, cones: false });
     s2.setStarTarget(true);
     build();
@@ -163,7 +165,7 @@ export function initAttack(ctx) {
     return camBasis({ pos: [camera.position.x, camera.position.y, camera.position.z], look: [S.lookX || 0, 0, S.lookZ || -22], fovDeg, zoom: 1, W: window.innerWidth, H: window.innerHeight });
   }
   function carrierPos(out) {
-    if (S.carrier === 'hero') { const h = s2.hero.p; out.x = h ? h.root.position.x : CARRIER_HOME.x; out.z = h ? h.root.position.z : CARRIER_HOME.z; }
+    if (S.carrier === 'hero') { const h = s2.hero.p; out.x = h ? h.root.position.x : S.start.x; out.z = h ? h.root.position.z : S.start.z; }
     else { const m = S.mates[S.carrier]; out.x = m.p ? m.p.root.position.x : m.home.x; out.z = m.p ? m.p.root.position.z : m.home.z; }
     return out;
   }
@@ -276,7 +278,7 @@ export function initAttack(ctx) {
           state.phase = 'atkidle';
           ball.velocity.setZero(); ball.angularVelocity.setZero();
           sfx('kick');
-          if (S.passes >= S.level.attack.passes) { S.phase = 'togoal'; S.camT = 0; }
+          if (S.passes >= S.level.attack.passes) arriveShooter(m);   // Round 18: shoot from where the carrier stands, no run to the box
           else { S.phase = 'await'; }
         }
       }
@@ -284,44 +286,30 @@ export function initAttack(ctx) {
       const v = ball.velocity, vl = Math.hypot(v.x, v.z);
       if ((vl < 0.9 && S.phase === 'atkpass') || ball.position.z < GOAL_Z - 4 || Math.abs(ball.position.x) > 20 || ball.position.z > -6) cut('lost');
     }
-    // the last receiver runs to the usual shooting spot with the ball
-    if (S.phase === 'togoal') {
-      const m = S.mates[S.carrier];
-      const target = S.carrier === 'hero' ? null : (m && m.p ? m.p.root.position : null);
-      if (S.carrier !== 'hero' && target) {
-        const dx = BALL_START.x - target.x, dz = BALL_START.z - target.z, dl = Math.hypot(dx, dz);
-        if (dl > 0.3) { const sp = Math.min(4.6, dl * 4 + 1); target.x += dx / dl * sp * dt; target.z += dz / dl * sp * dt; m.p.root.rotation.y = Math.atan2(dx, dz); m.blob.position.x = target.x; m.blob.position.z = target.z; }
-        ball.position.set(target.x, 0.14, target.z + 0.42); ball.velocity.setZero();
-        S.camT = Math.min(1, S.camT + dt * 0.9);
-        if (dl <= 0.35) arriveShooter(m);
-      } else if (S.carrier === 'hero' && hero) {
-        const rp = hero.root.position;
-        const dx = BALL_START.x - rp.x, dz = BALL_START.z - rp.z, dl = Math.hypot(dx, dz);
-        if (dl > 0.3) { const sp = Math.min(4.6, dl * 4 + 1); rp.x += dx / dl * sp * dt; rp.z += dz / dl * sp * dt; hero.root.rotation.y = Math.atan2(dx, dz); }
-        ball.position.set(rp.x, 0.14, rp.z + 0.42); ball.velocity.setZero();
-        S.camT = Math.min(1, S.camT + dt * 0.9);
-        if (dl <= 0.35) arriveShooter(null);
-      }
+    // Round 18: while lining up the shot the ball stays glued to the shooter's feet (he shoots from here)
+    if (S.phase === 'shoot' && state.phase !== 'flying' && state.phase !== 'kicking' && state.phase !== 'done') {
+      carrierPos(_cp);
+      ball.position.set(_cp.x, 0.14, _cp.z + 0.42);
+      ball.velocity.setZero(); ball.angularVelocity.setZero();
     }
   }
   function arriveShooter(m) {
-    // the shooter stands where the hero usually waits, the ball on the usual spot: the shot is 100% the usual one
+    // Round 18: the shooter stands where he received the ball and shoots from there
     const shooter = S.carrier === 'hero' ? s2.hero.p : (m && m.p);
-    if (S.carrier !== 'hero' && s2.hero.p) { s2.hero.p.root.position.set(-4.5, 0, -10.5); s2.hero.p.root.rotation.y = Math.PI * 0.9; }   // جواد steps aside and watches his friend
-    if (shooter) { shooter.root.position.set(-1.5, 0, -9.7); shooter.root.rotation.y = Math.PI - 0.15; shooter.pose = { kick: null }; shooter.actions.Jog_Fwd_Loop.stop(); shooter.actions.Idle_Loop.reset().play(); }
-    ball.position.set(BALL_START.x, BALL_START.y, BALL_START.z); ball.velocity.setZero(); ball.angularVelocity.setZero();
+    if (shooter) { shooter.root.rotation.y = Math.atan2(-shooter.root.position.x, GOAL_Z - shooter.root.position.z); shooter.pose = { kick: null }; shooter.actions.Jog_Fwd_Loop.stop(); shooter.actions.Idle_Loop.reset().play(); }
+    carrierPos(_cp);
+    ball.position.set(_cp.x, 0.14, _cp.z + 0.42); ball.velocity.setZero(); ball.angularVelocity.setZero();
     S.phase = 'shoot'; S.shotReady = true;
     state.phase = 'ready';
   }
 
-  // ---------- the shooter's run-up for the final shot (main's kick() asks for the wait time) ----------
+  // ---------- the shooter's kick for the final shot (main's kick() asks for the wait time) ----------
   function kickRunup() {
     if (!S.active || S.phase !== 'shoot') return null;
     const shooter = S.carrier === 'hero' ? s2.hero.p : S.mates[S.carrier] && S.mates[S.carrier].p;
     if (!shooter) return 0;
-    shooter.actions.Idle_Loop.stop(); shooter.actions.Jog_Fwd_Loop.reset().play();
-    S.kickT = 0;
-    return 0.42;   // same contact time as the hero's usual run-up
+    S.kickT = 0;   // he kicks from where he stands (Round 18: no run-up to the box)
+    return 0.42;   // same contact time as the hero's usual kick
   }
   function update(dt) {
     if (!S.active) return;
@@ -341,26 +329,26 @@ export function initAttack(ctx) {
     S.defs.forEach((d) => { if (d.p) { d.p.mixer.update(dt); applyPose(d.p, d.p.pose); } });
   }
 
-  // ---------- camera: high and wide over the attack, then down to the usual shot camera ----------
-  function cameraOverride() { return S.active && S.phase !== 'shoot' && state.finalT <= 0; }
+  // ---------- camera: Round 18 chase camera - 3.5-5 m high behind the ball carrier, looking at the
+  // goal, gliding to a new carrier, and following the ball smoothly through the shot. The usual shot
+  // camera of levels 1-30 is untouched (main only asks for this camera while attack mode is active).
+  function cameraOverride() { return S.active && state.finalT <= 0; }
   function cam(dt) {
-    S.camT = Math.min(1, S.camT + dt * 1.6);
     const portrait = window.innerWidth < window.innerHeight;
-    carrierPos(_cp);
-    // see carrier, mates, defenders and the goal: high above, behind the carrier
-    const cx = _cp.x * 0.35, midZ = (_cp.z + GOAL_Z) / 2;
-    const H = portrait ? 16.5 : 11.5, D = portrait ? 13.5 : 11;
-    _v.set(cx, H, _cp.z + D);           // attack camera spot
-    _v2.set(cx * 0.7, 0, midZ - 2);     // look between carrier and goal
-    if (S.phase === 'togoal') {         // slide down to the shot camera as the shooter runs
-      const e = S.camT * S.camT * (3 - 2 * S.camT);
-      _v.lerpVectors(_v, CAM_POS, e); _v2.lerpVectors(_v2, CAM_LOOK, e);
-    }
-    const k = Math.min(1, dt * 4);
+    const flying = state.phase === 'flying' || state.phase === 'kicking' || state.phase === 'done';
+    if (!flying) carrierPos(_cp);
+    const fx = flying ? ball.position.x : _cp.x, fz = flying ? ball.position.z : _cp.z;
+    const H = portrait ? 5 : 3.8, D = portrait ? 9 : 7.5;   // chase height and distance (estimates, Ali to judge)
+    _v.set(fx * 0.6, H, fz + D);
+    _v2.set(fx * 0.45, flying ? Math.max(0.6, ball.position.y * 0.5) : 0.7, Math.max(GOAL_Z + 2, fz - 13));
+    const k = Math.min(1, dt * (flying ? 5 : 3.2));
     camera.position.lerp(_v, k);
     S.lookX = _v2.x; S.lookZ = _v2.z;
     camera.lookAt(_v2);
   }
+  // where the attack shot is taken from, and the camera the child is looking through (for computeShotFrom)
+  function shotOrigin() { carrierPos(_cp); return { x: _cp.x, z: _cp.z }; }
+  function shotCam() { return { pos: [camera.position.x, camera.position.y, camera.position.z], look: [S.lookX || 0, 0.7, S.lookZ || -22], fovDeg: camera.fov }; }
 
   // ---------- overlay: the two soft yellow V lines and the circle under the best mate ----------
   function project(out, x, y, z) {
@@ -402,7 +390,7 @@ export function initAttack(ctx) {
   }
 
   return {
-    start, stop, fixed, update, cam, cameraOverride, overlay, handleSwipe, kickRunup, setCurveGain,
+    start, stop, fixed, update, cam, cameraOverride, overlay, handleSwipe, kickRunup, setCurveGain, shotOrigin, shotCam,
     active: () => S.active,
     awaiting: () => S.active && S.phase === 'await',
     shooting: () => S.active && S.phase === 'shoot',
