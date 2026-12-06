@@ -80,6 +80,7 @@ function setSamples(n) {
 }
 // adaptive sharpness + the auto-degrade ladder (Ali's order): resolution, shadows 1024, trail and side grass, animated crowd.
 const adaptSt = { up: 0, down: 0 };
+let wcFwT = 3;
 function adapt(fps) {
   const lv = gfx.level;
   if (lv === 'low' || lv === 'medium' || !gfx.composer) return;
@@ -160,6 +161,69 @@ function makeCloud(x, y, z, s) {
   clouds.push(g);
 }
 [[-60, 45, -140, 5], [10, 60, -170, 7], [70, 50, -130, 5], [-110, 65, -60, 6], [105, 58, -70, 5], [-20, 38, -110, 4], [40, 70, -190, 8], [-80, 30, -200, 6], [30, 28, -220, 6], [90, 34, -180, 5], [-30, 52, -160, 5], [60, 44, -100, 3.5], [-70, 40, -90, 4], [0, 80, -120, 6], [-130, 48, -150, 6]].forEach((a) => makeCloud(...a));
+
+// Round 15: a second, higher cloud layer that drifts more slowly (medium and up; low keeps the original layer only)
+const clouds2 = [];
+function makeCloud2(x, y, z, s) {
+  const g = new THREE.Group();
+  const m = new THREE.MeshBasicMaterial({ color: 0xe9eef7, transparent: true, opacity: 0.75, fog: false });
+  [[0, 0, 0, 1.6], [1.7, -0.2, 0.2, 1.2], [-1.7, -0.25, 0, 1.2], [0.6, 0.45, 0, 1.05]].forEach(([a, b, c, r]) => {
+    const p = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), m);
+    p.position.set(a, b, c);
+    g.add(p);
+  });
+  g.position.set(x, y, z);
+  g.scale.setScalar(s);
+  scene.add(g);
+  clouds2.push(g);
+}
+[[-40, 78, -210, 9], [55, 85, -240, 11], [-120, 72, -170, 8], [130, 80, -200, 9], [0, 90, -260, 12]].forEach((a) => makeCloud2(...a));
+
+// god rays: three soft light shafts leaning in from the sun side (high/ultra only)
+const raysG = new THREE.Group();
+{
+  const rayMat = new THREE.MeshBasicMaterial({ color: 0xfff3c0, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  for (let i = 0; i < 3; i++) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(8 + i * 3, 65), rayMat);
+    m.position.set(-26 + i * 11, 25, -48 - i * 10);
+    m.rotation.z = 0.5; m.rotation.y = 0.25;
+    raysG.add(m);
+  }
+  raysG.visible = false;
+  scene.add(raysG);
+}
+
+// birds circling the morning sky in worlds 1-3
+const birdG = new THREE.Group(); scene.add(birdG);
+const birds = [];
+{
+  const wingGeo = new THREE.BufferGeometry();
+  wingGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, -0.6, 0.14, -0.2, -0.6, 0.14, 0.2], 3));
+  wingGeo.computeVertexNormals();
+  const birdMat = new THREE.MeshBasicMaterial({ color: 0x2b3444, side: THREE.DoubleSide, fog: false });
+  for (let i = 0; i < 6; i++) {
+    const b = new THREE.Group();
+    const wl = new THREE.Mesh(wingGeo, birdMat);
+    const wr = new THREE.Mesh(wingGeo, birdMat); wr.scale.x = -1;
+    b.add(wl); b.add(wr);
+    b.scale.setScalar(2.4);
+    birdG.add(b);
+    birds.push({ g: b, wl, wr, r: 10 + i * 3, h: 14 + (i % 3) * 5, ph: i * 1.1, sp: 0.09 + (i % 3) * 0.02, fl: 6 + (i % 3) });
+  }
+  birdG.visible = false;
+}
+
+// night stars for the night world (world 5)
+const stars = (() => {
+  const n = 300; const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, r = 90 + Math.random() * 110;
+    pos.set([Math.cos(a) * r, 25 + Math.random() * 75, Math.sin(a) * r - 40], i * 3);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xfff8e0, size: 0.55, transparent: true, opacity: 0.9, fog: false, depthWrite: false }));
+  p.visible = false; scene.add(p); return p;
+})();
 
 // ---------- lights ----------
 const hemiLight = new THREE.HemisphereLight(COLORS.hemiSky, COLORS.hemiGround, 0.85);
@@ -554,14 +618,19 @@ const floods = (() => {
   return g;
 })();
 let curWorld = 1;
-function setWorldExtras(w) { curWorld = w; floods.visible = w >= 4 && gfx.level !== 'low'; }
+function setWorldExtras(w) { curWorld = w || 1; applyStadiumLook(); }   // free play (w=0) dresses like the morning world
 function applyStadiumLook() {
-  const lv = gfx.level;
+  const lv = gfx.level, ex = window.__gfxExtras !== false;
   crowd.visible = lv === 'low';   // low stays exactly as it was: simple bouncing spheres
   crowd2.visible = lv !== 'low';
   roofG.visible = lv !== 'low';
   screenG.visible = lv !== 'low';
   floods.visible = curWorld >= 4 && lv !== 'low';
+  clouds2.forEach((c) => { c.visible = ex && lv !== 'low'; });
+  raysG.visible = ex && (lv === 'high' || lv === 'ultra');
+  birdG.visible = ex && lv !== 'low' && curWorld >= 1 && curWorld <= 3;
+  birds.forEach((b, i) => { b.g.visible = lv === 'medium' ? i < 3 : true; });
+  stars.visible = lv !== 'low' && curWorld === 5;
   if (lv === 'low') boardMats.forEach((m) => m.emissive.set(0x000000));
 }
 
@@ -985,6 +1054,20 @@ function frame() {
   else { crowdMat2.uniforms.uTime.value = state.t; crowdMat2.uniforms.uExcite.value = state.excite; crowdMat2.uniforms.uAnim.value = window.__crowdAnim === false ? 0 : 1; }
   flags.forEach((f, i) => { f.rotation.y = Math.sin(state.t * 5 + i) * 0.25; });
   clouds.forEach((c, i) => { c.position.x += dt * (0.5 + (i % 3) * 0.3); if (c.position.x > 130) c.position.x = -130; });
+  if (gfx.level !== 'low') clouds2.forEach((c, i) => { c.position.x += dt * (0.22 + (i % 2) * 0.14); if (c.position.x > 180) c.position.x = -180; });
+  if (birdG.visible) for (let i = 0; i < birds.length; i++) {
+    const b = birds[i];
+    if (!b.g.visible) continue;
+    const a = state.t * b.sp + b.ph;
+    b.g.position.set(Math.cos(a) * b.r, b.h + Math.sin(state.t * 0.7 + b.ph) * 1.5, -35 + Math.sin(a) * b.r * 0.55);
+    b.g.rotation.y = -a;
+    const f = Math.sin(state.t * b.fl + b.ph) * 0.55;
+    b.wl.rotation.z = f; b.wr.rotation.z = -f;
+  }
+  if (curWorld === 6 && gfx.level !== 'low' && window.__gfxExtras !== false) {   // World Cup night: quiet fireworks behind the stands
+    wcFwT -= dt;
+    if (wcFwT <= 0) { wcFwT = gfx.level === 'medium' ? 5 : 2.5; firework(-18 + Math.random() * 36, 10 + Math.random() * 8, GOAL_Z - 14 - Math.random() * 8); }
+  }
   if (state.finalT > 0) {
     // the final: the hero turns to the camera and lifts the cup, fireworks behind the goal
     state.finalT -= rawDt;
@@ -1102,7 +1185,7 @@ window.addEventListener('wheel', (e) => { if (isBtn(e)) return; setZoomLevel(zoo
 camera.position.copy(CAM_POS);
 camera.lookAt(CAM_LOOK);
 frame();
-window.__game = { state, camera, kick, ball, renderer, endShot, finalWin };
+window.__game = { state, camera, kick, ball, renderer, endShot, finalWin, scene };
 
 // Step 8: register the offline service worker (only on the live https site, not in dev).
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
