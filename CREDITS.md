@@ -55,3 +55,6 @@
 
 ## Round 15 (graphics upgrade)
 - No new external assets. The crowd characters, stand roofs, bunting, big screen, LED boards, floodlights, clouds, birds, stars, fireworks, rain, puddles, ribbons, rings, glows and UI sheen are all made in code (Three.js geometry and generated canvas textures). Nothing to licence.
+
+## Round 16 (attack mode)
+- No new external assets. Teammates and defenders reuse the already-credited Quaternius player models and animations (cloned in code); names are Ali's friends list, first name + surname initial only, teammates only. The V lines, best-mate circle, golden star and coach messages are code.
