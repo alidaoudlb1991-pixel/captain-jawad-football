@@ -233,6 +233,14 @@ export function initAttack(ctx) {
       if (d.kind === 'press' && (S.phase === 'await' || S.phase === 'atkpass')) { carrierPos(_cp); tx = _cp.x; tz = _cp.z; }
       if (d.kind === 'mark' && d.markIdx >= 0) { const m = S.mates[d.markIdx]; const mp = m.p ? m.p.root.position : m.home; tx = mp.x + (mp.x >= 0 ? 1 : -1) * 1.2; tz = mp.z + (MARK_DIST[S.level.world] || 1.6) * 0.6; }   // Round 18 fix: mark from the front-SIDE so the straight pass lane to the mate is open (estimate, Ali to judge)
       if (d.kind === 'block') { tx = d.home.x + Math.sin(state.t * 0.8 + d.sway) * 0.4; tz = d.home.z; }
+      // Round 19 fix: while the shooter lines up (and during the kick + flight) every defender stops and
+      // keeps 2.2 m off the ball. Before this, a marker/presser walking home stood right in the launch lane
+      // and the shot bounced off him the wrong way - Ali's "mirrored" shots were deflections, not aim.
+      if (S.phase === 'shoot' || state.phase === 'kicking' || state.phase === 'flying') {
+        const bx = ball.position.x, bz = ball.position.z;
+        const dxb = px - bx, dzb = pz - bz, dlb = Math.hypot(dxb, dzb);
+        if (dlb < 2.2) { const f = 2.2 / (dlb || 1); tx = bx + dxb * f; tz = bz + dzb * f; } else { tx = px; tz = pz; }
+      }
       const dx = tx - px, dz = tz - pz, dl = Math.hypot(dx, dz);
       const spd = d.kind === 'press' ? pressSpd : 1.6;
       let vx = 0, vz = 0;
@@ -294,10 +302,11 @@ export function initAttack(ctx) {
       // so the old fixed -6 line (written when attacks began near the box) killed every midfield pass at once
       if ((vl < 0.9 && S.phase === 'atkpass') || ball.position.z < GOAL_Z - 4 || Math.abs(ball.position.x) > 20 || ball.position.z > S.start.z + 4) cut('lost');
     }
-    // Round 18: while lining up the shot the ball stays glued to the shooter's feet (he shoots from here)
+    // Round 18/19: while lining up the shot the ball stays glued at the shooter's feet, GOAL side - the
+    // midfield-side glue spot put the ball where defenders press, and launches clipped them (Round 19)
     if (S.phase === 'shoot' && state.phase !== 'flying' && state.phase !== 'kicking' && state.phase !== 'done') {
       carrierPos(_cp);
-      ball.position.set(_cp.x, 0.14, _cp.z + 0.42);
+      ball.position.set(_cp.x, 0.14, _cp.z - 0.42);
       ball.velocity.setZero(); ball.angularVelocity.setZero();
     }
   }
@@ -306,7 +315,7 @@ export function initAttack(ctx) {
     const shooter = S.carrier === 'hero' ? s2.hero.p : (m && m.p);
     if (shooter) { shooter.root.rotation.y = Math.atan2(-shooter.root.position.x, GOAL_Z - shooter.root.position.z); shooter.pose = { kick: null }; shooter.actions.Jog_Fwd_Loop.stop(); shooter.actions.Idle_Loop.reset().play(); }
     carrierPos(_cp);
-    ball.position.set(_cp.x, 0.14, _cp.z + 0.42); ball.velocity.setZero(); ball.angularVelocity.setZero();
+    ball.position.set(_cp.x, 0.14, _cp.z - 0.42); ball.velocity.setZero(); ball.angularVelocity.setZero();   // Round 19: goal-side, clear of pressing defenders
     S.phase = 'shoot'; S.shotReady = true;
     state.phase = 'ready';
   }
@@ -355,7 +364,7 @@ export function initAttack(ctx) {
     camera.lookAt(_v2);
   }
   // where the attack shot is taken from, and the camera the child is looking through (for computeShotFrom)
-  function shotOrigin() { carrierPos(_cp); return { x: _cp.x, z: _cp.z }; }
+  function shotOrigin() { carrierPos(_cp); return { x: _cp.x, z: _cp.z - 0.42 }; }   // Round 19: the ball's real launch spot (glued goal-side of the shooter)
   function shotCam() { return { pos: [camera.position.x, camera.position.y, camera.position.z], look: [S.lookX || 0, 0.7, S.lookZ || -22], fovDeg: camera.fov }; }
 
   // ---------- overlay: the two soft yellow V lines and the circle under the best mate ----------
