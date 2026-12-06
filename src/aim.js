@@ -123,7 +123,11 @@ export function computeShotFrom(originX, originZ, p, W, H, cam) {
   let spd = (19 + power * 14) * (1 + BOOST.pow * 0.6) * distScale;
   if (distScale > 1) spd = Math.min(46, spd);   // a cap only off the usual spot, so the usual shot is untouched
   const spinY = -curve * 120;
-  let target = clamp(1.2 * xPerTanFrom(cam || CAM_NOW, W, H, originX, originZ, cam ? cam.fovDeg : 0) * Math.tan(clamp(chord, -1.3, 1.3)), -14, 14);
+  // Round 18 fix: the chase camera broke the xPerTanFrom heuristic and every angled helper shot flew wide
+  // (Ali's report). Attack mode now uses the CLASSIC camera's proven angle->target relation, scaled by distance.
+  let target = cam
+    ? clamp(1.2 * xPerTanFrom(CAM_NOW, W, H, 0, START_Z, 0) * Math.tan(clamp(chord, -1.3, 1.3)) * clamp(Math.abs(GOAL_Z - originZ) / 18, 1, 1.8), -14, 14)
+    : clamp(1.2 * xPerTanFrom(CAM_NOW, W, H, originX, originZ, 0) * Math.tan(clamp(chord, -1.3, 1.3)), -14, 14);
   if (Math.abs(target) > 3.4 && Math.abs(target) < 5.3 + BOOST.forgive) target = Math.sign(target) * 3.4;
   let lo = -0.9, hi = 0.9;
   for (let i = 0; i < 22; i++) {
