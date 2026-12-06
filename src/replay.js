@@ -13,12 +13,12 @@ const STRIDE = 23, MAXF = 320;   // ~5.3 s at 60 fps; a shot is capped at 4.2 s
 
 const css = document.createElement('style');
 css.textContent = `
-#rp-badge{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 116px);left:50%;transform:translateX(-50%);
-  z-index:60;background:linear-gradient(135deg,#ff8a3d,#ff5fa2);color:#fff;font:800 20px 'Cairo',sans-serif;
-  padding:4px 18px;border-radius:999px;border:3px solid #23324a;box-shadow:0 4px 0 #23324a;display:none;pointer-events:none}
+#rp-badge{position:fixed;top:calc(max(10px,env(safe-area-inset-top)) + 10px);left:12px;
+  z-index:60;background:linear-gradient(135deg,#ff8a3d,#ff5fa2);color:#fff;font:800 15px 'Cairo',sans-serif;
+  padding:3px 12px;border-radius:999px;border:2px solid #23324a;box-shadow:0 3px 0 #23324a;display:none;pointer-events:none}
 #rp-skip{position:fixed;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 158px);left:50%;transform:translateX(-50%);
-  z-index:60;background:#ffd23f;color:#23324a;font:800 26px 'Cairo',sans-serif;padding:12px 44px;border-radius:999px;
-  border:4px solid #23324a;box-shadow:0 6px 0 #23324a;display:none;touch-action:manipulation}
+  z-index:60;background:#ffd23f;color:#23324a;font:800 18px 'Cairo',sans-serif;padding:8px 24px;border-radius:999px;
+  border:3px solid #23324a;box-shadow:0 4px 0 #23324a;display:none;touch-action:manipulation}
 #rp-skip:active{transform:translateX(-50%) translateY(3px);box-shadow:0 3px 0 #23324a}
 `;
 document.head.appendChild(css);
@@ -92,7 +92,10 @@ export function initReplay(ctx) {
     rig.pivot.rotation.z = L(11);
     if (rig.realK) {   // the fix-2 dive pose comes back exactly: tilt above, arm reach here
       rig.realK.pose.armsUp = L(12); rig.realK.pose.reach = L(13); rig.realK.pose.reachDir = L(14) >= 0 ? 1 : -1;
+      const sl = rig.realK.pose.slump || 0, bw = rig.realK.pose.bow || 0;   // keep the after-goal slump/bow OUT of the replay - the bent-over keeper looked broken up close
+      rig.realK.pose.slump = 0; rig.realK.pose.bow = 0;
       applyPose(rig.realK, rig.realK.pose);
+      rig.realK.pose.slump = sl; rig.realK.pose.bow = bw;
     } else {
       rig.cartoon.position.set(L(15), L(16), rig.KEEPER_Z);
       rig.cartoon.rotation.z = L(17);
