@@ -274,4 +274,12 @@ export function applyPose(p, pose) {
   if (pose.bow > 0.01) { rotWorld(root, bones.spine, X, pose.bow * 0.55); rotWorld(root, bones.uR, X, pose.bow * -1.3); }
   if (pose.slump > 0.01) { rotWorld(root, bones.spine, X, pose.slump * 0.28); if (bones.head) rotWorld(root, bones.head, X, pose.slump * 0.25); }
   if (pose.guard > 0.01) { rotWorld(root, bones.uL, X, pose.guard * -0.9); rotWorld(root, bones.uR, X, pose.guard * -0.9); }
+  // fix round 2 (additive, on top of the rest): the keeper stretches both arms toward his dive side, elbows almost straight
+  if (pose.reach > 0.01 && bones.uL) {
+    const r = pose.reach, dir = pose.reachDir || 1;
+    const lead = dir > 0 ? bones.uR : bones.uL, trail = dir > 0 ? bones.uL : bones.uR;
+    rotWorld(root, lead, Z, -dir * r * 1.45);
+    rotWorld(root, trail, Z, -dir * r * 1.0);
+    if (bones.lL) { rotWorld(root, bones.lL, Z, -dir * r * 0.3); rotWorld(root, bones.lR, Z, -dir * r * 0.3); }
+  }
 }
