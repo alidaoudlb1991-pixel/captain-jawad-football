@@ -8,7 +8,8 @@ const load = () => { try { return Object.assign({ v: 1, stars: {}, cur: 1, stat:
 const sv = load();
 const persist = () => localStorage.setItem(KEY, JSON.stringify(sv));
 const total = () => Object.values(sv.stars).reduce((a, b) => a + b, 0);
-const worldOpen = (w) => total() >= DATA.worlds[w - 1].stars;
+// worlds 7 and 8 (attack mode) open only after the World Cup is won (level 30) plus their own star count
+const worldOpen = (w) => total() >= DATA.worlds[w - 1].stars && (w < 7 || (sv.stars[30] || 0) >= 1);
 const levelOpen = (l) => worldOpen(l.world) && (l.id === 1 || (sv.stars[l.id - 1] || 0) >= 1 || (sv.stars[l.id] || 0) >= 1);
 const AR = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 
@@ -80,7 +81,7 @@ function renderMap() {
       h += `<button class="lv-n${isCur ? ' cur' : ''}${ok ? '' : ' off'}" data-l="${l.id}" style="left:${pts[i][0]}%;top:${pts[i][1]}%">${AR(l.id)}<small>${'★'.repeat(s)}${'☆'.repeat(ok ? 3 - s : 0)}</small></button>`;
       if (isCur) h += `<div class="lv-hero" style="left:${pts[i][0]}%;top:${pts[i][1]}%">١٠</div>`;
     });
-    h += `</div>${open ? '' : `<div class="lv-lock">🔒 تحتاج ${AR(w.stars)} نجمة</div>`}</div>`;
+    h += `</div>${open ? '' : `<div class="lv-lock">🔒 ${wid >= 7 && (sv.stars[30] || 0) < 1 ? 'أكمل كأس العالم أولاً' : `تحتاج ${AR(w.stars)} نجمة`}</div>`}</div>`;
   }
   h += `<button class="lv-btn" id="lv-free">لعب حر (بدون مستويات)</button>`;
   mapEl.innerHTML = h;
@@ -91,8 +92,8 @@ function renderMap() {
   mapEl.querySelector('#lv-skills').addEventListener('click', () => openSkills(renderMap, total()));
   const c = mapEl.querySelector('.lv-n.cur'); if (c) mapEl.scrollTop = Math.max(0, c.parentElement.parentElement.offsetTop - 80);
 }
-function showMap() { run = null; cur = null; barEl.style.display = 'none'; menuBtn.style.display = 'none'; document.body.classList.remove('lvl'); endEl.classList.add('hide'); renderMap(); mapEl.classList.remove('hide'); }
-function free() { run = null; cur = null; mapEl.classList.add('hide'); barEl.style.display = 'none'; menuBtn.style.display = 'block'; document.body.classList.add('lvl'); hooks.configure(null, null); }
+function showMap() { run = null; cur = null; if (hooks.attack) hooks.attack.stop(); barEl.style.display = 'none'; menuBtn.style.display = 'none'; document.body.classList.remove('lvl'); endEl.classList.add('hide'); renderMap(); mapEl.classList.remove('hide'); }
+function free() { run = null; cur = null; if (hooks.attack) hooks.attack.stop(); mapEl.classList.add('hide'); barEl.style.display = 'none'; menuBtn.style.display = 'block'; document.body.classList.add('lvl'); hooks.configure(null, null); }
 
 function bar() {
   if (!cur) return;
@@ -103,6 +104,8 @@ function start(id) {
   cur = DATA.levels.find((l) => l.id === id); sv.cur = id; persist();
   run = { shots: 0, goals: 0, streak: 0, extra: false, over: false };
   mapEl.classList.add('hide'); endEl.classList.add('hide'); barEl.style.display = 'block'; menuBtn.style.display = 'block'; document.body.classList.add('lvl');
+  if (cur.attack && hooks.attack) { hooks.attack.start(cur); bar(); return; }
+  if (hooks.attack) hooks.attack.stop();
   hooks.configure({ keeper: cur.keeper, wall: cur.wall, cones: !!cur.cones }, cur.mech, cur.world); hooks.restart(); bar();
 }
 function finish(won) {
@@ -116,9 +119,9 @@ function finish(won) {
   const best = Math.max(s, prev);
   if (won) { sv.stars[cur.id] = best; if (cur.id < DATA.levels.length) sv.cur = Math.max(sv.cur, cur.id + 1); }
   persist();
-  const isFinal = won && cur.id === DATA.levels.length;
+  const isFinal = won && cur.id === 30;   // the World Cup final stays the big celebration even with the attack worlds after it
   if (isFinal && hooks.finalWin) hooks.finalWin();
-  const xtra = cur.three === 'curve' ? 'سجّل بكرة ملفوفة' : 'سدّد في حلقة الزاوية';
+  const xtra = cur.three === 'curve' ? 'سجّل بكرة ملفوفة' : cur.three === 'star' ? 'سدّد في النجمة الذهبية' : 'سدّد في حلقة الزاوية';
   const next = DATA.levels.find((l) => l.id === cur.id + 1);
   const nextOk = won && next && worldOpen(next.world);
   const lockMsg = won && next && !nextOk ? `<p>العالم الجاي يحتاج ${AR(DATA.worlds[next.world - 1].stars)} نجمة. عندك ${AR(total())}.</p>` : '';
@@ -159,5 +162,12 @@ export function initLevels(h) {
       else if (run.shots >= cur.tries || (!cur.streak && run.goals + (cur.tries - run.shots) < cur.need) || (cur.streak && run.shots >= cur.tries)) finish(false);
     },
     active: () => !!cur,
+    cur: () => cur,
+    // attack mode counts every lost attack as an attempt (no shot was taken)
+    countAttempt() {
+      if (!cur || !run || run.over) return;
+      run.shots++; bar();
+      if (run.shots >= cur.tries) finish(false);
+    },
   };
 }
