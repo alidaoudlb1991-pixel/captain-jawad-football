@@ -18,6 +18,8 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { COLORS } from './colors.js';
 import { setCurveGain, setZoom, computeShot } from './aim.js';
+import { setCurveGain as setPassCurveGain } from './aimAttack.js';
+import { initAttack } from './attack.js';
 import { initStep2 } from './step2.js';
 import { initLook } from './look.js';
 
@@ -381,6 +383,7 @@ netGroup.add(netPlane(GOAL_W, GOAL_D, 44, 12, (l) => { l.rotation.x = Math.PI / 
 // target zones (small circles in the corners), just for looks in this step
 [-1, 1].forEach((s) => {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.05, 10, 32), toon(COLORS.orange));
+  ring.name = 'cornerRing';
   ring.position.set(s * (GOAL_W / 2 - 0.8), GOAL_H - 0.65, -0.05);
   goal.add(ring);
 });
@@ -844,10 +847,12 @@ const $ = (id) => document.getElementById(id);
 const goalEl = $('goal'), hintEl = $('hint');
 let resetTimer = null;
 let s2 = null;
+let attack = null;   // created after levels init; hooks only fire on a tap, long after boot
 let look = null;
 function resetBall() {
   clearTimeout(resetTimer);
   if (s2) s2.onReset();
+  if (attack) attack.onReset();
   ball.position.set(BALL_START.x, BALL_START.y, BALL_START.z);
   ball.velocity.setZero(); ball.angularVelocity.setZero();
   ball.quaternion.set(0, 0, 0, 1);
@@ -863,8 +868,19 @@ s2 = initStep2({ scene, world, ball, state, toon, withOutline, matBall, goal, GO
 window.__s2 = s2;
 const setWorldLook = initWorldLook({ skyU, hemi: hemiLight, sun, scene, pitch, crowd });
 const mech = initMech({ scene, ball, state, s2, GOAL_Z, say: showMessage });
-const levels = initLevels({ allows: (sc, sh) => mech.allows(sc, sh), configure: (c, m, w) => { s2.configure(c); mech.set(m); setWorldLook(w || 0); setGrade(w || 0); setWorldExtras(w || 0); }, restart: () => { sfx('whistle'); state.goals = 0; state.shots = 0; $('goals').textContent = 0; $('shots').textContent = 0; resetBall(); }, finalWin: () => finalWin() });
+const levels = initLevels({
+  allows: (sc, sh) => mech.allows(sc, sh) && (!attack || attack.allows(sc)),
+  configure: (c, m, w) => { s2.configure(c); mech.set(m); setWorldLook(w || 0); setGrade(w || 0); setWorldExtras(w || 0); },
+  restart: () => { sfx('whistle'); state.goals = 0; state.shots = 0; $('goals').textContent = 0; $('shots').textContent = 0; resetBall(); },
+  finalWin: () => finalWin(),
+  attack: {
+    start: (cur) => { if (!attack) return; mech.set(null); setWorldLook(cur.world || 0); setGrade(cur.world || 0); setWorldExtras(cur.world || 0); attack.start(cur); },
+    stop: () => { if (attack) attack.stop(); },
+  },
+});
 window.__levels = levels;
+attack = initAttack({ scene, camera, world, ball, state, s2, levels, say: showMessage, sfx, CAM_POS, CAM_LOOK, BALL_START, GOAL_Z, matBall });
+window.__attack = attack;
 const doReset = () => { goalEl.className = ''; resetBall(); };
 const resetBtn = $('reset');
 resetBtn.addEventListener('click', doReset);
@@ -956,8 +972,8 @@ function strokePath(draw, w, col) {
   tctx.lineWidth = w * DPR; tctx.strokeStyle = col; tctx.lineCap = 'round'; tctx.lineJoin = 'round';
   tctx.beginPath(); draw(); tctx.stroke();
 }
-function drawSwipe() {
-  clearTrail();
+function drawSwipe(skipClear) {
+  if (!skipClear) clearTrail();
   if (!pts || pts.length < 2) return;
   const S = Math.min(window.innerWidth, window.innerHeight);
   const wid = Math.max(10, S * 0.03);
@@ -969,7 +985,7 @@ function drawSwipe() {
 }
 const isBtn = (e) => e.target && e.target.closest && e.target.closest('.btn, .ui');
 window.addEventListener('pointerdown', (e) => {
-  if (isBtn(e) || state.phase !== 'ready' || pts || fingers.size > 1 || pinch) return;
+  if (isBtn(e) || (state.phase !== 'ready' && !(attack && attack.awaiting())) || pts || fingers.size > 1 || pinch) return;
   activeId = e.pointerId;
   pts = [{ x: e.clientX, y: e.clientY, t: performance.now() }];
   hintEl.style.opacity = 0;
@@ -994,6 +1010,7 @@ window.addEventListener('pointercancel', (e) => endSwipe(e, true));   // a phone
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 
 function kick(p) {
+  if (attack && attack.handleSwipe(p)) return;   // attack mode: this swipe was a pass
   const sh = computeShot(p, window.innerWidth, window.innerHeight);
   if (!sh.ok) { hintEl.style.opacity = 1; showMessage('اسحب للأعلى!', true); return; }
   if (mech.onSwipe(sh)) return;
@@ -1009,7 +1026,8 @@ function kick(p) {
   };
   state.shots++; state.last = sh;
   $('shots').textContent = state.shots;
-  const wait = s2.heroKick ? s2.heroKick() : 0;   // the shooter runs up first, the ball leaves when his foot arrives
+  // the shooter runs up first, the ball leaves when his foot arrives (in attack mode the friend shoots)
+  const wait = attack && attack.shooting() ? (attack.kickRunup() || 0) : (s2.heroKick ? s2.heroKick() : 0);
   if (wait > 0) { state.phase = 'kicking'; state.pending = { t: wait, fn: launch }; } else launch();
 }
 
@@ -1045,7 +1063,8 @@ function endShot(scored) {
 }
 function physicsStep(dt) {
   s2.fixed(dt); mech.fixed(dt);
-  if (state.phase === 'flying' || state.phase === 'done') {
+  if (attack) attack.fixed(dt);
+  if (state.phase === 'flying' || state.phase === 'done' || state.phase === 'atkpass') {
     // Magnus effect: a sideways push from the spin, which makes the curve
     const w = ball.angularVelocity, v = ball.velocity;
     const k = 0.03;
@@ -1201,6 +1220,8 @@ function frame() {
     finalFx.fwT -= rawDt;
     if (finalFx.fwT <= 0) { finalFx.fwT = 0.4 + Math.random() * 0.35; firework(-13 + Math.random() * 26, 6.5 + Math.random() * 6, GOAL_Z - 2 - Math.random() * 6); }
     if (state.finalT <= 0) { cup.visible = false; finalBan.style.transform = 'translate(-50%,0) scale(0)'; if (s2.hero.p) { s2.hero.p.pose.armsUp = 0; s2.hero.p.root.rotation.y = Math.PI - 0.15; } }
+  } else if (attack && attack.cameraOverride()) {
+  attack.cam(dt);   // attack mode: the high wide attack camera (slides down for the shot)
   } else {
   // camera: stays behind the ball, follows a little while it flies
   const target = CAM_LOOK;
@@ -1212,6 +1233,8 @@ function frame() {
   tmpV.copy(target).lerp(tmpV, follow);
   camera.lookAt(tmpV);
   }
+  // attack overlay: the V pass cone and the circle under the best mate (redrawn every frame)
+  if (attack && attack.active()) { clearTrail(); attack.overlay(tctx, DPR, pts); if (pts) drawSwipe(true); }
   composer.render();
   requestAnimationFrame(frame);
 }
@@ -1269,11 +1292,11 @@ onResize();
 booted = true;
 // curve sensitivity (settings): 0.5 .. 2, default 1
 let curveGain = Math.min(2, Math.max(0.5, parseFloat(localStorage.getItem('cj_curve')) || 1));
-setCurveGain(curveGain);
+setCurveGain(curveGain); setPassCurveGain(curveGain);   // the pass uses the same curve feel
 {
   const out = document.getElementById('curveN'), show = () => { if (out) out.textContent = curveGain.toFixed(2).replace(/0$/, ''); };
   show();
-  const bump = (d) => { curveGain = Math.min(2, Math.max(0.5, Math.round((curveGain + d) * 4) / 4)); setCurveGain(curveGain); localStorage.setItem('cj_curve', String(curveGain)); show(); };
+  const bump = (d) => { curveGain = Math.min(2, Math.max(0.5, Math.round((curveGain + d) * 4) / 4)); setCurveGain(curveGain); setPassCurveGain(curveGain); localStorage.setItem('cj_curve', String(curveGain)); show(); };
   [['curveMinus', -0.25], ['curvePlus', 0.25]].forEach(([id, d]) => { const el = document.getElementById(id); if (el) el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); bump(d); }); });
 }
 // pinch with two fingers; the swipe is cancelled so a pinch never kicks the ball
@@ -1301,7 +1324,7 @@ window.addEventListener('wheel', (e) => { if (isBtn(e)) return; setZoomLevel(zoo
 camera.position.copy(CAM_POS);
 camera.lookAt(CAM_LOOK);
 frame();
-window.__game = { state, camera, kick, ball, renderer, endShot, finalWin, scene };
+window.__game = { state, camera, kick, ball, renderer, endShot, finalWin, scene, attack };
 
 // Step 8: register the offline service worker (only on the live https site, not in dev).
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
