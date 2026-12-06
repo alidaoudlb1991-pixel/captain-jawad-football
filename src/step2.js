@@ -5,7 +5,7 @@ import { shop } from './shop.js';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { COLORS } from './colors.js';
-import { loadPlayerAssets, createPlayer, applyPose } from './players.js';
+import { loadPlayerAssets, createPlayer, applyPose, setPlayerLook } from './players.js';
 
 const KEEPER_Z = -29.3;
 const WALL_Z = -21.5;
@@ -32,8 +32,17 @@ export function initStep2(ctx) {
     parent.add(m);
     return m;
   };
+  // Round 15: soft contact shadows - a radial fade instead of a hard circle edge
+  const blobTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d');
+    const gr = g.createRadialGradient(64, 64, 6, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(0,0,0,0.5)'); gr.addColorStop(0.65, 'rgba(0,0,0,0.22)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  })();
   const blob = (x, z, r) => {
-    const b = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.1, depthWrite: false }));
+    const b = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }));
     b.rotation.x = -Math.PI / 2; b.position.set(x, 0.035, z);
     scene.add(b);
     return b;
@@ -80,6 +89,8 @@ export function initStep2(ctx) {
   keeper.position.set(0, 1.05, KEEPER_Z); keeper.scale.setScalar(0.85);
   scene.add(keeper);
   const keeperBlob = blob(0, KEEPER_Z, 0.9);
+  const heroBlob = blob(-1.5, -9.7, 0.7); heroBlob.visible = false;   // follows the hero once he exists
+  const mateBlob = blob(3.6, -16, 0.6); mateBlob.visible = false;
   const kBody = new CANNON.Body({ mass: 0, type: CANNON.Body.KINEMATIC, material: matKeeper });
   // sized for a 1.75 m keeper: feet are 1.05 below the body centre, head top 0.7 above
   kBody.addShape(new CANNON.Box(new CANNON.Vec3(0.42, 0.88, 0.3)), new CANNON.Vec3(0, -0.17, 0));
@@ -114,13 +125,20 @@ export function initStep2(ctx) {
   });
 
   // ---------- realistic players (loaded later; the simple cartoon ones stay as the fallback) ----------
+  // Round 15: player rim light and outlines follow the quality level (look.js broadcasts cjquality)
+  function applyPlayerLook() {
+    const lv = window.__gfxLevel || 'high';
+    setPlayerLook({ rim: lv === 'high' || lv === 'ultra' ? 0.32 : 0, outline: lv !== 'low' });   // rim strength is an estimate
+  }
+  window.addEventListener('cjquality', applyPlayerLook);
+  applyPlayerLook();
   const real = { A: null, on: false, wall: [], keeper: null, hop: 0, mate: null };
   const MATE_KIT = { shirt: 0x2fa8ff, shirtTrim: 0xffffff, shorts: 0x14233f, shortsTrim: 0xffffff, socks: 0x2fa8ff, socksTrim: 0xffffff, boots: 0x111111, hair: 1, hairColor: 0x2a1a0e, light: true };
   // level 19: the teammate is a real player model. Returns true when it is used (the simple figure in mech.js is the fallback).
   function setMate(on) {
-    if (!real.A || !real.on) { if (real.mate) real.mate.root.visible = false; return false; }
+    if (!real.A || !real.on) { if (real.mate) real.mate.root.visible = false; mateBlob.visible = false; return false; }
     if (!real.mate) { real.mate = createPlayer(real.A, MATE_KIT); real.mate.pose = { armsUp: 0 }; real.mate.root.position.set(3.6, 0, -16); real.mate.root.rotation.y = Math.atan2(-3.6, 4); scene.add(real.mate.root); startPlayer(real.mate, 'Idle_Loop'); }
-    real.mate.root.visible = !!on; return !!on;
+    real.mate.root.visible = !!on; mateBlob.visible = !!on; return !!on;
   }
   const kPivot = new THREE.Group(); kPivot.position.set(0, 1.05, KEEPER_Z); kPivot.visible = false; scene.add(kPivot);
   const KEEPER_KIT = { shirt: 0xff5fa2, shirtTrim: 0xffd23f, shorts: 0x2a2a2a, shortsTrim: 0xffd23f, socks: 0xff5fa2, socksTrim: 0xffd23f, boots: 0xffd23f, gloves: 0xffd23f, light: true, hair: 0, hairColor: 0x3a2412 };
@@ -153,8 +171,10 @@ export function initStep2(ctx) {
     return HERO_CONTACT;
   }
   function heroUpdate(dt) {
-    const h = hero.p; if (!h) return;
+    const h = hero.p; if (!h) { heroBlob.visible = false; return; }
     h.root.visible = real.on;
+    heroBlob.visible = real.on;
+    heroBlob.position.x = h.root.position.x; heroBlob.position.z = h.root.position.z;
     if (hero.t >= 0) {
       hero.t += dt; const t = hero.t;
       const f = Math.min(1, t / (HERO_CONTACT - 0.06)), e = f * f * (3 - 2 * f);
