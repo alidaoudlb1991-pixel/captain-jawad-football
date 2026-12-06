@@ -55,6 +55,7 @@ export function initLook(ctx) {
 
   // ----- quality: high/medium/low, or auto which steps down only on a really slow phone -----
   function apply() {
+    window.__gfxLevel = level;
     sun.castShadow = level !== 'low';
     document.body.classList.toggle('lowfx', level === 'low');
     if (ctx.setQuality) ctx.setQuality(level);
