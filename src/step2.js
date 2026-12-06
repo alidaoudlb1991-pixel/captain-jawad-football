@@ -191,7 +191,7 @@ export function initStep2(ctx) {
     k.sad = reactScored ? env : 0;
     if (real.on) {
       for (const w of real.wall) w.pose.headHands = reactScored ? env : 0;
-      if (real.keeper) { real.keeper.pose.slump = reactScored ? env * 0.9 : 0; real.keeper.pose.bow = reactScored ? env * 0.35 : 0; }
+      if (real.keeper) { real.keeper.pose.slump = reactScored ? env * 0.4 : 0; real.keeper.pose.bow = reactScored ? env * 0.15 : 0; }   // Round 19: a gentle disappointed look, not a deep bend (Ali: robotic)
     }
     if (cheerMates && reactScored && hero.p) {
       const hx = hero.p.root.position.x, hz = hero.p.root.position.z;
@@ -514,7 +514,10 @@ export function initStep2(ctx) {
       const up = clamp((k.arms - 0.55) / 0.8, 0, 1), joy = Math.sin(k.joy * Math.PI);
       const dv = k.dive && k.dive.t > (LEVELS[settings.keeper].delay || 0) ? k.dive : null;
       const conceding = reactScored && reactT >= 0;   // Round 18 fix: a clean, natural concede pose (Ali: robotic after goals)
-      real.keeper.pose.armsUp = conceding ? 0.08 : Math.max(dv && dv.type === 'high' ? 1 : up, joy, 0.12 + Math.sin(k.t * 3) * 0.05);
+      // Round 19: the high-dive arms rise smoothly as the dive gets going and top out at 0.85 -
+      // snapping straight to 1 made him stand bolt-upright with both arms up (Ali: strange pose)
+      const highRamp = dv && dv.type === 'high' ? 0.25 + 0.6 * Math.min(1, (dv.t - (LEVELS[settings.keeper].delay || 0)) * 2.2) : 0;
+      real.keeper.pose.armsUp = conceding ? 0.08 : Math.max(dv && dv.type === 'high' ? highRamp : up, joy, 0.12 + Math.sin(k.t * 3) * 0.05);
       const reachTarget = dv && dv.type !== 'high' && !conceding ? 1 : 0;
       k.reachF += (reachTarget - k.reachF) * Math.min(1, dt * 5);   // arms ease out of the dive instead of snapping
       real.keeper.pose.reach = k.reachF;   // additive reach pose: arms stretch toward the dive
