@@ -372,6 +372,8 @@ function netPlane(w, h, nx, ny, setup) {
   return l;
 }
 const backNet = netPlane(GOAL_W, GOAL_H, 44, 16, (l) => { l.position.set(0, GOAL_H / 2, -GOAL_D); });
+const backNetBase = backNet.geometry.attributes.position.array.slice();   // for the local ripple at the ball's entry point
+const netHit = { x: 0, y: 1, t: 0 };
 netGroup.add(backNet);
 netGroup.add(netPlane(GOAL_D, GOAL_H, 12, 16, (l) => { l.rotation.y = Math.PI / 2; l.position.set(-GOAL_W / 2, GOAL_H / 2, -GOAL_D / 2); }));
 netGroup.add(netPlane(GOAL_D, GOAL_H, 12, 16, (l) => { l.rotation.y = Math.PI / 2; l.position.set(GOAL_W / 2, GOAL_H / 2, -GOAL_D / 2); }));
@@ -742,6 +744,64 @@ function applyBall() {
   ballMesh.material.color.setHex(L.tint);
   if (ballMesh.material.emissive) ballMesh.material.emissive.setHex(L.glow);
   trail.forEach((m, i) => m.material.color.setHex(L.t[i % 2]));
+  ribbonColors(L.t[0], L.t[1]);
+}
+
+// Round 15: a ribbon trail on high/ultra (medium and low keep the sphere trail)
+const RIB_N = 22;
+const ribGeo = new THREE.BufferGeometry();
+const ribPos = new Float32Array(RIB_N * 2 * 3);
+const ribCol = new Float32Array(RIB_N * 2 * 3);
+ribGeo.setAttribute('position', new THREE.BufferAttribute(ribPos, 3));
+ribGeo.setAttribute('color', new THREE.BufferAttribute(ribCol, 3));
+{
+  const idx = [];
+  for (let i = 0; i < RIB_N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  ribGeo.setIndex(idx);
+}
+const ribbon = new THREE.Mesh(ribGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+ribbon.frustumCulled = false; ribbon.visible = false; scene.add(ribbon);
+const ribHist = new Float32Array(RIB_N * 3);
+let ribFade = 0;
+const ribT1 = new THREE.Vector3(), ribT2 = new THREE.Vector3(), ribT3 = new THREE.Vector3();
+function ribbonColors(c1, c2) {   // gradient fading to black; additive blending turns black into invisible
+  const a = new THREE.Color(c1), b = new THREE.Color(c2), t = new THREE.Color();
+  for (let i = 0; i < RIB_N; i++) {
+    const f = 1 - i / (RIB_N - 1);
+    t.copy(a).lerp(b, i % 2).multiplyScalar(f * f);
+    ribCol.set([t.r, t.g, t.b], i * 6); ribCol.set([t.r, t.g, t.b], i * 6 + 3);
+  }
+  ribGeo.attributes.color.needsUpdate = true;
+}
+function ribbonUpdate() {
+  ribHist.copyWithin(3, 0, (RIB_N - 1) * 3);
+  ribHist[0] = ball.position.x; ribHist[1] = ball.position.y; ribHist[2] = ball.position.z;
+  for (let i = 0; i < RIB_N; i++) {
+    const x = ribHist[i * 3], y = ribHist[i * 3 + 1], z = ribHist[i * 3 + 2];
+    ribT1.set(x - camera.position.x, y - camera.position.y, z - camera.position.z);
+    ribT2.set(0, 1, 0);
+    ribT3.crossVectors(ribT1, ribT2).normalize().multiplyScalar(0.02 + 0.2 * (1 - i / RIB_N));
+    ribPos.set([x - ribT3.x, y - ribT3.y, z - ribT3.z], i * 6);
+    ribPos.set([x + ribT3.x, y + ribT3.y, z + ribT3.z], i * 6 + 3);
+  }
+  ribGeo.attributes.position.needsUpdate = true;
+}
+
+// impact ring + dust where the ball lands (medium and up)
+const impactRings = [];
+{
+  const g = new THREE.RingGeometry(0.18, 0.26, 20);
+  for (let i = 0; i < 4; i++) {
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xfff2c8, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m);
+    impactRings.push({ m, t: 1, s: 1 });
+  }
+}
+let prevVy = 0;
+function impactFx(x, z, power) {
+  const r = impactRings.find((q) => q.t >= 1);
+  if (r) { r.t = 0; r.s = 0.6 + power; r.m.visible = true; r.m.position.set(x, 0.03, z); }
+  for (let i = 0; i < 6; i++) spawn(new THREE.Vector3(x, 0.12, z), new THREE.Vector3((Math.random() - 0.5) * 3 * power, 1 + Math.random() * 2 * power, (Math.random() - 0.5) * 3 * power), 0xc8b08a, 0.7, -5, 0.5);
 }
 shop.listeners.push(applyBall); applyBall();
 // a soft blob shadow under the ball (always visible, even high in the air)
@@ -971,6 +1031,7 @@ function endShot(scored) {
     const star = s2.bonus(state.cross); if (star) { s2.addStar(); look.sparkle(state.cross); }
     look.flash();
     showMessage(star ? 'هدف الزاوية!' : 'جوووول!', false); confetti(!!star); state.excite = 1; state.netWobble = 1.6; if (star) state.slowT = 1.9; bigScreen.goal(); if (gfx.level !== 'low') goalGlowT = 1;
+    netHit.x = ball.position.x; netHit.y = Math.min(GOAL_H, Math.max(0.2, ball.position.y)); netHit.t = 1;
     chant(); sfx('goal');
     coachSay(star ? 'corner' : 'goal');
   } else {
@@ -1038,14 +1099,40 @@ function frame() {
   const hh = Math.max(0.2, 1 - ball.position.y / 8);
   blob.scale.setScalar(hh); blob.material.opacity = 0.18 + 0.2 * hh;
   { const v = ball.position; const q = new THREE.Vector3(v.x, v.y, v.z).project(camera); state.ballScreen.x = (q.x * 0.5 + 0.5) * window.innerWidth; state.ballScreen.y = (-q.y * 0.5 + 0.5) * window.innerHeight; }
-  // ball trail
-  if (state.phase === 'flying') {
-    trail.forEach((m, i) => { m.visible = true; });
-    for (let i = trail.length - 1; i > 0; i--) trail[i].position.copy(trail[i - 1].position);
-    trail[0].position.copy(ball.position);
-    trail.forEach((m, i) => { const s = 1 - i / trail.length; m.scale.setScalar(s * 0.9); m.material.opacity = 0.55 * s; });
+  // ball trail: ribbon on high/ultra, the classic spheres on medium/low
+  const useRibbon = (gfx.level === 'high' || gfx.level === 'ultra') && window.__gfxExtras !== false;
+  if (useRibbon) {
+    trail.forEach((m) => { m.visible = false; });
+    if (state.phase === 'flying') {
+      if (!ribbon.visible) { for (let i = 0; i < RIB_N; i++) ribHist.set([ball.position.x, ball.position.y, ball.position.z], i * 3); ribFade = 1; }
+      ribbon.visible = true; ribbon.material.opacity = 0.65;
+      ribbonUpdate();
+    } else if (ribbon.visible) {
+      ribFade = Math.max(0, ribFade - dt * 2);
+      ribbon.material.opacity = 0.65 * ribFade;
+      if (ribFade === 0) ribbon.visible = false;
+    }
   } else {
-    trail.forEach((m, i) => { m.material.opacity = Math.max(0, m.material.opacity - dt * 2); });
+    ribbon.visible = false;
+    if (state.phase === 'flying') {
+      trail.forEach((m, i) => { m.visible = true; });
+      for (let i = trail.length - 1; i > 0; i--) trail[i].position.copy(trail[i - 1].position);
+      trail[0].position.copy(ball.position);
+      trail.forEach((m, i) => { const s = 1 - i / trail.length; m.scale.setScalar(s * 0.9); m.material.opacity = 0.55 * s; });
+    } else {
+      trail.forEach((m, i) => { m.material.opacity = Math.max(0, m.material.opacity - dt * 2); });
+    }
+  }
+  // impact ring + dust when the flying ball touches down (medium and up)
+  if (state.phase === 'flying') {
+    if (gfx.level !== 'low' && prevVy < -2.5 && ball.position.y <= BALL_R + 0.12 && ball.velocity.y > prevVy + 1) impactFx(ball.position.x, ball.position.z, Math.min(1, -prevVy / 12));
+    prevVy = ball.velocity.y;
+  } else prevVy = 0;
+  for (const r of impactRings) {
+    if (r.t >= 1) { if (r.m.visible) r.m.visible = false; continue; }
+    r.t = Math.min(1, r.t + dt * 2.2);
+    r.m.scale.setScalar(0.4 + r.t * 2.6 * r.s);
+    r.m.material.opacity = 0.75 * (1 - r.t);
   }
   // particles
   for (let i = particles.length - 1; i >= 0; i--) {
@@ -1060,6 +1147,17 @@ function frame() {
   // net wobble when a goal goes in
   state.netWobble = Math.max(0, state.netWobble - dt * 1.2);
   backNet.position.z = -GOAL_D - Math.sin(state.t * 22) * state.netWobble * 0.45;
+  if (netHit.t > 0) {   // local ripple around the entry point (high/ultra; the whole-net wobble above stays for everyone)
+    netHit.t = Math.max(0, netHit.t - dt * 1.1);
+    const ripple = (gfx.level === 'high' || gfx.level === 'ultra') && window.__gfxExtras !== false;
+    const arr = backNet.geometry.attributes.position.array;
+    for (let i = 0; i < arr.length; i += 3) {
+      const dx = arr[i] - netHit.x, dy = (arr[i + 1] + GOAL_H / 2) - netHit.y;
+      const d2 = dx * dx + dy * dy;
+      arr[i + 2] = backNetBase[i + 2] + (ripple ? Math.exp(-d2 * 1.4) * Math.sin(netHit.t * 26 - Math.sqrt(d2) * 5) * 0.35 * netHit.t : 0);
+    }
+    backNet.geometry.attributes.position.needsUpdate = true;
+  }
   if (goalGlowT > 0) {   // golden goal glow + the floodlights join the celebration
     goalGlowT = Math.max(0, goalGlowT - dt * 0.7);
     goalGlow.material.opacity = goalGlowT * 0.85;
