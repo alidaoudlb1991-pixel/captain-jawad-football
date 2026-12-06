@@ -17,7 +17,7 @@ import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { COLORS } from './colors.js';
-import { setCurveGain, setZoom, computeShot } from './aim.js';
+import { setCurveGain, setZoom, computeShot, computeShotFrom } from './aim.js';
 import { setCurveGain as setPassCurveGain } from './aimAttack.js';
 import { initReplay } from './replay.js';
 import { initAttack } from './attack.js';
@@ -869,7 +869,7 @@ function resetBall() {
   ball.velocity.setZero(); ball.angularVelocity.setZero();
   ball.quaternion.set(0, 0, 0, 1);
   state.pending = null;
-  state.phase = 'ready'; state.scored = false; state.excite = 0;
+  state.phase = 'ready'; state.scored = false; state.excite = 0; state.shotFrom = null;
   hintEl.style.opacity = state.hintDone ? 0 : 1;   // the hint only shows until the first real shot
   trail.forEach((m) => (m.visible = false));
 }
@@ -1025,11 +1025,13 @@ window.addEventListener('contextmenu', (e) => e.preventDefault());
 
 function kick(p) {
   if (attack && attack.handleSwipe(p)) return;   // attack mode: this swipe was a pass
-  const sh = computeShot(p, window.innerWidth, window.innerHeight);
+  const atkO = attack && attack.shooting() ? attack.shotOrigin() : null;   // Round 18: attack shots leave from where the carrier stands
+  const sh = atkO ? computeShotFrom(atkO.x, atkO.z, p, window.innerWidth, window.innerHeight, attack.shotCam()) : computeShot(p, window.innerWidth, window.innerHeight);
   if (!sh.ok) { hintEl.style.opacity = 1; showMessage('اسحب للأعلى!', true); return; }
   if (mech.onSwipe(sh)) return;
   const launch = () => {
     state.hintDone = true; hintEl.style.opacity = 0;
+    state.shotFrom = atkO ? { x: atkO.x, z: atkO.z } : null;   // Round 18: relative miss rules for attack shots
     const dir = new THREE.Vector3(Math.sin(sh.yaw), 0, -Math.cos(sh.yaw)).normalize();
     ball.velocity.set(dir.x * sh.spd * Math.cos(sh.loft), sh.spd * Math.sin(sh.loft) * 1.15 + 1.5, dir.z * sh.spd * Math.cos(sh.loft));
     ball.angularVelocity.set(-sh.spd * 0.9, sh.spinY, 0);
@@ -1112,8 +1114,12 @@ function step(dt) {
       state.scored = true; endShot(true);
     }
     const slow = ball.velocity.length() < 0.6 && bp.y < BALL_R + 0.15;
-    if (state.shotTime > 4.2 || slow || bp.z < GOAL_Z - 12 || Math.abs(bp.x) > 40) endShot(state.scored);
-    if (bp.z > -2) endShot(false);
+    if (state.shotFrom) {   // Round 18: attack shots end relative to the shooting point; levels 1-30 keep the old values
+      if (state.shotTime > 6 || slow || bp.z < GOAL_Z - 12 || Math.abs(bp.x) > 40 || bp.z > state.shotFrom.z + 3) endShot(state.scored);
+    } else {
+      if (state.shotTime > 4.2 || slow || bp.z < GOAL_Z - 12 || Math.abs(bp.x) > 40) endShot(state.scored);
+      if (bp.z > -2) endShot(false);
+    }
   }
 }
 const perf = (window.__perf = { fps: 0, min: 0, loadMs: null, acc: 0, n: 0, lo: 999, last: 0 });
