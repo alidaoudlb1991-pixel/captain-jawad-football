@@ -45,6 +45,10 @@ css.textContent = `
 #lv-end .box{background:#fff;border:4px solid #23324a;border-radius:26px;padding:16px 18px;width:min(86vw,380px);text-align:center;box-shadow:0 6px 0 #23324a}
 #lv-end h3{margin:0;font:400 clamp(28px,8vw,40px) 'Lalezar','Cairo',sans-serif}
 #lv-end .st{font-size:clamp(36px,11vw,54px);letter-spacing:4px;color:#ffb800;text-shadow:0 3px 0 #23324a}
+#lv-end .st .st-s{display:inline-block;transition:transform .2s}
+#lv-end .st .st-s.pop{animation:stpop .45s ease}
+@keyframes stpop{0%{transform:scale(.2) rotate(-40deg)}55%{transform:scale(1.6) rotate(8deg)}100%{transform:scale(1) rotate(0)}}
+.coin-fly{position:fixed;z-index:99;width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3a0,#ffc21a 60%,#d98c00);border:2px solid #23324a;pointer-events:none;transition:all .7s cubic-bezier(.25,.7,.3,1)}
 #lv-end p{margin:4px 0 10px;font-weight:800}
 #lv-end .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 `;
@@ -125,16 +129,44 @@ function finish(won) {
   const next = DATA.levels.find((l) => l.id === cur.id + 1);
   const nextOk = won && next && worldOpen(next.world);
   const lockMsg = won && next && !nextOk ? `<p>العالم الجاي يحتاج ${AR(DATA.worlds[next.world - 1].stars)} نجمة. عندك ${AR(total())}.</p>` : '';
-  endEl.innerHTML = `<div class="box"><div style="display:flex;justify-content:center;margin-bottom:6px">${portraitHTML(64)}</div><h3>${won ? (isFinal ? 'مبروك يا جواد، أنت بطل العالم! 🏆' : 'برافو يا بطل!') : 'قريب! جرّب كمان'}</h3><div class="st">${'★'.repeat(s)}${'☆'.repeat(3 - s)}</div>${won ? `<p style="font-size:clamp(18px,5vw,24px);margin:0">+ ${AR(earned)} <i class="cn"></i> (عندك ${AR(shop.coins())})</p>` : ''}
+  // Round 55: the stars start empty and pop in one by one (sparkle + tick), the earned coins fly to the counter line
+  const starsHtml = [0, 1, 2].map((i) => `<span class="st-s" data-i="${i}">☆</span>`).join('');
+  endEl.innerHTML = `<div class="box"><div style="display:flex;justify-content:center;margin-bottom:6px">${portraitHTML(64)}</div><h3>${won ? (isFinal ? 'مبروك يا جواد، أنت بطل العالم! 🏆' : 'برافو يا بطل!') : 'قريب! جرّب كمان'}</h3><div class="st">${starsHtml}</div>${won ? `<p class="coin-line" style="font-size:clamp(18px,5vw,24px);margin:0">+ ${AR(earned)} <i class="cn"></i> (عندك ${AR(shop.coins())})</p>` : ''}
   <p>${won ? (s < 3 ? `للنجمة ${s < 2 ? 'الثانية: بأقل من ' + AR(cur.two + 1) + ' محاولات' : 'الثالثة: ' + xtra}` : 'ثلاث نجوم! ممتاز') : `انتهت المحاولات (${AR(cur.tries)})`}</p>${lockMsg}
   <div class="row"><button class="lv-btn" id="le-again">إعادة</button>${nextOk ? '<button class="lv-btn" id="le-next">التالي ◀</button>' : ''}<button class="lv-btn" id="le-map">الخريطة</button></div></div>`;
-  setTimeout(() => {
+  const showEnd = () => {
     if (!cur) return;
     endEl.classList.remove('hide');
     endEl.querySelector('#le-again').addEventListener('click', () => start(cur.id));
     const n = endEl.querySelector('#le-next'); if (n) n.addEventListener('click', () => start(cur.id + 1));
     endEl.querySelector('#le-map').addEventListener('click', showMap);
-  }, isFinal ? 9000 : 1500);
+    // Round 55: stars pop in one after another with a tick
+    const spans = endEl.querySelectorAll('.st-s');
+    for (let i = 0; i < s; i++) {
+      setTimeout(() => {
+        const sp = spans[i]; if (!sp || !sp.isConnected) return;
+        sp.textContent = '★'; sp.classList.add('pop');
+        if (window.__sfx) window.__sfx.sfx('starTick');
+      }, 350 + i * 500);
+    }
+    // Round 55: the earned coins fly from the middle of the screen to the coins line
+    if (won && earned > 0) {
+      setTimeout(() => {
+        const line = endEl.querySelector('.coin-line'); if (!line || !line.isConnected) return;
+        const to = line.getBoundingClientRect();
+        const N = Math.min(earned, 8);
+        for (let i = 0; i < N; i++) {
+          const c = document.createElement('div'); c.className = 'coin-fly';
+          c.style.left = (window.innerWidth / 2 - 11) + 'px'; c.style.top = (window.innerHeight / 2 - 60) + 'px';
+          document.body.appendChild(c);
+          setTimeout(() => { c.style.left = (to.left + to.width / 2 - 11) + 'px'; c.style.top = (to.top + to.height / 2 - 11) + 'px'; c.style.transform = 'scale(.35)'; c.style.opacity = '.4'; }, 30 + i * 90);
+          setTimeout(() => c.remove(), 1050 + i * 90);
+        }
+      }, 350 + s * 500 + 200);
+    }
+  };
+  const gatedShow = () => { if (hooks.replayBusy && hooks.replayBusy()) setTimeout(gatedShow, 400); else showEnd(); };   // the end screen waits for a running goal replay (Round 55)
+  setTimeout(gatedShow, isFinal ? 9000 : 1500);
 }
 
 window.__lv = DATA.levels;
