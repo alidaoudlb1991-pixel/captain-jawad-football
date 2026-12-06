@@ -116,7 +116,7 @@ export function initStep2(ctx) {
   }
 
   // keeper brain
-  const k = { x: 0, y: 1.05, tilt: 0, t: 0, dive: null, joy: 0, arms: 0.5 };
+  const k = { x: 0, y: 1.05, tilt: 0, t: 0, dive: null, joy: 0, arms: 0.5, reachF: 0 };
   ball.addEventListener('collide', (e) => {
     if (e.body === kBody && state.phase === 'flying' && !state.saved) {
       state.saved = true; state.savedAt = state.shotTime; k.joy = 1;
@@ -187,7 +187,7 @@ export function initStep2(ctx) {
   function reactUpdate(dt) {
     if (reactT < 0) return;
     reactT += dt;
-    const env = Math.min(1, reactT / 0.3) * Math.min(1, Math.max(0, (2.2 - reactT) / 0.4));
+    const env = Math.min(1, reactT / 0.45) * Math.min(1, Math.max(0, (2.7 - reactT) / 0.7));   // Round 18 fix: slower, smoother slump
     k.sad = reactScored ? env : 0;
     if (real.on) {
       for (const w of real.wall) w.pose.headHands = reactScored ? env : 0;
@@ -210,7 +210,7 @@ export function initStep2(ctx) {
         p.mixer.update(dt); applyPose(p, p.pose);
       });
     }
-    if (reactT > 2.6) {
+    if (reactT > 3.0) {
       reactT = -1; k.sad = 0;
       if (real.on) { for (const w of real.wall) w.pose.headHands = 0; if (real.keeper) { real.keeper.pose.slump = 0; real.keeper.pose.bow = 0; } }
       if (cheerMates) cheerMates.forEach((p) => { p.root.visible = false; p.root.position.y = 0; p.pose.armsUp = 0; });
@@ -390,9 +390,10 @@ export function initStep2(ctx) {
     starTarget.position.set(STAR_AT[0], STAR_AT[1], -0.05);
     starTarget.visible = false; goal.add(starTarget);
   }
-  const setStarTarget = (on) => { starTarget.visible = !!on; goal.traverse((o) => { if (o.name === 'cornerRing') o.visible = !on; }); };   // star up = corner rings rest visually too, so the star is the only target in sight
+  let starX = STAR_AT[0];   // Round 18 fix: attack mode moves the star into a corner (the keeper standing mid-goal no longer covers it); classic levels keep the centre
+  const setStarTarget = (on, cornerX) => { starX = typeof cornerX === 'number' ? cornerX : STAR_AT[0]; starTarget.position.set(starX, STAR_AT[1], -0.05); starTarget.visible = !!on; goal.traverse((o) => { if (o.name === 'cornerRing') o.visible = !on; }); };   // star up = corner rings rest visually too, so the star is the only target in sight
   const bonus = (cross) => !!cross && (starTarget.visible
-    ? Math.hypot(cross.x - STAR_AT[0], cross.y - STAR_AT[1]) < 0.75 + BOOST.ring
+    ? Math.hypot(cross.x - starX, cross.y - STAR_AT[1]) < 0.75 + BOOST.ring
     : TARGETS.some(([x, y]) => Math.hypot(cross.x - x, cross.y - y) < 0.6 + BOOST.ring));
 
   // ---------- settings panel ----------
@@ -429,11 +430,14 @@ export function initStep2(ctx) {
     k.t += dt;
     const L = LEVELS[settings.keeper];
     if (!L || !L.sway) return;
-    if (state.phase === 'ready') {
-      const tx = Math.sin(k.t * L.sway) * L.amp;
-      k.x += (tx - k.x) * Math.min(1, dt * 4);
-      k.y += (1.05 - k.y) * Math.min(1, dt * 8);
-      k.tilt += (0 - k.tilt) * Math.min(1, dt * 8);
+    if (state.phase === 'ready' || state.phase === 'done' || state.phase === 'atkidle') {
+      // Round 18 fix: after the play ends the keeper rises and glides home smoothly (Ali: the old frozen
+      // dive + snapped poses looked robotic). In 'ready' he sways as before.
+      const rec = state.phase === 'ready' ? 8 : 2.2;
+      if (state.phase === 'ready') { const tx = Math.sin(k.t * L.sway) * L.amp; k.x += (tx - k.x) * Math.min(1, dt * 4); }
+      else k.x += (0 - k.x) * Math.min(1, dt * 2.2);
+      k.y += (1.05 - k.y) * Math.min(1, dt * rec);
+      k.tilt += (0 - k.tilt) * Math.min(1, dt * rec);
       k.dive = null;
     } else if (k.dive) {
       const d = k.dive;
@@ -509,8 +513,11 @@ export function initStep2(ctx) {
       kPivot.position.set(k.x, k.y + kExtra, KEEPER_Z); kPivot.rotation.z = k.tilt;
       const up = clamp((k.arms - 0.55) / 0.8, 0, 1), joy = Math.sin(k.joy * Math.PI);
       const dv = k.dive && k.dive.t > (LEVELS[settings.keeper].delay || 0) ? k.dive : null;
-      real.keeper.pose.armsUp = Math.max(dv && dv.type === 'high' ? 1 : up, joy, 0.12 + Math.sin(k.t * 3) * 0.05);
-      real.keeper.pose.reach = dv && dv.type !== 'high' ? 1 : 0;   // additive reach pose: arms stretch toward the dive
+      const conceding = reactScored && reactT >= 0;   // Round 18 fix: a clean, natural concede pose (Ali: robotic after goals)
+      real.keeper.pose.armsUp = conceding ? 0.08 : Math.max(dv && dv.type === 'high' ? 1 : up, joy, 0.12 + Math.sin(k.t * 3) * 0.05);
+      const reachTarget = dv && dv.type !== 'high' && !conceding ? 1 : 0;
+      k.reachF += (reachTarget - k.reachF) * Math.min(1, dt * 5);   // arms ease out of the dive instead of snapping
+      real.keeper.pose.reach = k.reachF;   // additive reach pose: arms stretch toward the dive
       real.keeper.pose.reachDir = dv ? Math.sign(dv.toX - dv.x0) || 1 : 1;
       real.keeper.mixer.update(dt); applyPose(real.keeper, real.keeper.pose);
       if (real.hop > 0) { real.hop += dt; if (real.hop > 0.9) real.hop = 0; }
