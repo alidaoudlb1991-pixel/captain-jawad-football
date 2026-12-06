@@ -423,7 +423,7 @@ function placeBoards(count, spanX, z, rotY, x0 = 0) {
   }
 }
 placeBoards(7, 56, GOAL_Z - 10, 0);
-placeBoards(8, 56, 3.5 - 52 + 55, Math.PI);   // behind camera (not visible much)
+placeBoards(8, 56, 40, Math.PI);   // Round 19: was z=6.5 ("behind the classic camera") - the attack chase camera sits past it, so its grey backs filled the bottom of the screen as a band. Now at the real pitch end (pitch runs to z=+43).
 placeBoards(7, 64, -4, Math.PI / 2, -34);
 placeBoards(7, 64, -4, -Math.PI / 2, 34);
 
