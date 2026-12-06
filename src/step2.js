@@ -1,6 +1,6 @@
 // Step 2: the goalkeeper, the defensive wall, cones and corner targets, plus a small settings panel.
 // Everything is built from simple shapes in code (no external files, no real players or clubs).
-import { BOOST, landingPoint } from './aim.js';
+import { BOOST, landingPoint, landingPointFrom } from './aim.js';
 import { shop } from './shop.js';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
@@ -486,7 +486,7 @@ export function initStep2(ctx) {
     if (!L || !L.sway) return;
     // fix round 2: predict where the ball will actually arrive (spot AND height), then guess with an error
     // on the side (the existing one) and a similar new error on the height. The height picks the dive type.
-    const pt = landingPoint(sh.yaw, sh.spd, sh.loft, sh.spinY);
+    const pt = (sh.ox != null) ? landingPointFrom(sh.ox, sh.oz, sh.yaw, sh.spd, sh.loft, sh.spinY) : landingPoint(sh.yaw, sh.spd, sh.loft, sh.spinY);   // Round 18: the keeper reads the real shooting point
     const guess = clamp(pt.x + (Math.random() * 2 - 1) * L.err, -3.1, 3.1);
     const guessY = Math.max(0.1, pt.y + (Math.random() * 2 - 1) * L.err * 0.5);
     const type = guessY > 1.5 ? 'high' : guessY < 0.7 ? 'low' : 'mid';
