@@ -19,6 +19,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { COLORS } from './colors.js';
 import { setCurveGain, setZoom, computeShot } from './aim.js';
 import { setCurveGain as setPassCurveGain } from './aimAttack.js';
+import { initReplay } from './replay.js';
 import { initAttack } from './attack.js';
 import { initStep2 } from './step2.js';
 import { initLook } from './look.js';
@@ -493,16 +494,18 @@ function crowdAtlas() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 const crowdMat2 = new THREE.ShaderMaterial({
-  uniforms: { uTime: { value: 0 }, uExcite: { value: 0 }, uAnim: { value: 1 }, uMap: { value: crowdAtlas() } },
+  uniforms: { uTime: { value: 0 }, uExcite: { value: 0 }, uAnim: { value: 1 }, uMap: { value: crowdAtlas() }, uWaveX: { value: 0 }, uWaveAmp: { value: 0 } },
   vertexShader: `
     attribute vec3 offset; attribute vec3 icolor; attribute vec2 anim; attribute float vtype;
-    uniform float uTime, uExcite, uAnim;
+    uniform float uTime, uExcite, uAnim, uWaveX, uWaveAmp;
     varying vec2 vUv; varying vec3 vColor;
     void main() {
       vUv = vec2((uv.x + vtype) * 0.25, uv.y);
       vColor = icolor;
       vec3 o = offset;
       o.y += abs(sin(uTime * anim.y + anim.x)) * (0.08 + uExcite * 0.55) * uAnim;
+      float wdx = o.x - uWaveX;   // Round 55: the goal wave and the near-miss gasp travel through the stand
+      o.y += uWaveAmp * exp(-wdx * wdx * 0.06) * uAnim;
       vec4 mv = modelViewMatrix * vec4(o, 1.0);
       mv.xy += position.xy * vec2(1.15, 1.6);
       gl_Position = projectionMatrix * mv;
@@ -838,11 +841,20 @@ staticBox(0.2, GOAL_H / 2 + 1, GOAL_D / 2, -GOAL_W / 2, GOAL_H / 2, GOAL_Z - GOA
 staticBox(0.2, GOAL_H / 2 + 1, GOAL_D / 2, GOAL_W / 2, GOAL_H / 2, GOAL_Z - GOAL_D / 2, matNet);   // right net
 staticBox(GOAL_W / 2, 0.2, GOAL_D / 2, 0, GOAL_H + 0.1, GOAL_Z - GOAL_D / 2, matNet);              // roof net
 const ball = new CANNON.Body({ mass: 0.45, material: matBall, shape: new CANNON.Sphere(BALL_R), linearDamping: 0.06, angularDamping: 0.05 });
-ball.addEventListener('collide', (e) => { if (e.body && e.body.material === matPost && state.phase === 'flying') sfx('post'); });
+ball.addEventListener('collide', (e) => { if (e.body && e.body.material === matPost && state.phase === 'flying') { sfx('post'); camFx.shake = 0.5; oohT = 0; oohX = ball.position.x; } });   // Round 55: the post shivers the camera and the crowd gasps
+// Round 55: crowd wave (goal) and gasp (near miss) state for the shader crowd
+let waveT = -1, oohT = -1, oohX = 0;
 world.addBody(ball);
 
 // ---------- game state ----------
 const state = { ballScreen: { x: 0, y: 0 }, phase: 'ready', t: 0, goals: 0, shots: 0, scored: false, shotTime: 0, excite: 0, netWobble: 0, squash: 0, finalT: 0 };
+// Round 55: dynamic camera feel (medium/high quality only, and only when the extras switch is on).
+// fly: dip-and-follow while the ball is in the air. boost: FOV swell with shot power. goal: a small dolly
+// toward the goal when it goes in. shake: a half-second shiver on a post hit. Nothing moves while the child aims.
+const camFx = { fly: 0, goal: 0, shake: 0, boost: 0 };
+let baseFovDeg = 75;   // refreshed by onResize; per-frame FOV effects multiply onto it
+function camFov() { return 2 * Math.atan(Math.tan(baseFovDeg * Math.PI / 360) * (1 + camFx.boost) / zoom) * 180 / Math.PI; }
+const _goalLook = new THREE.Vector3(0, 1.3, GOAL_Z);
 const $ = (id) => document.getElementById(id);
 const goalEl = $('goal'), hintEl = $('hint');
 let resetTimer = null;
@@ -873,6 +885,7 @@ const levels = initLevels({
   configure: (c, m, w) => { s2.configure(c); mech.set(m); setWorldLook(w || 0); setGrade(w || 0); setWorldExtras(w || 0); },
   restart: () => { sfx('whistle'); state.goals = 0; state.shots = 0; $('goals').textContent = 0; $('shots').textContent = 0; resetBall(); },
   finalWin: () => finalWin(),
+  replayBusy: () => replay && replay.busy(),   // Round 55: the level end screen waits until the replay finishes
   attack: {
     start: (cur) => { if (!attack) return; mech.set(null); setWorldLook(cur.world || 0); setGrade(cur.world || 0); setWorldExtras(cur.world || 0); attack.start(cur); },
     stop: () => { if (attack) attack.stop(); },
@@ -880,6 +893,7 @@ const levels = initLevels({
 });
 window.__levels = levels;
 attack = initAttack({ scene, camera, world, ball, state, s2, levels, say: showMessage, sfx, CAM_POS, CAM_LOOK, BALL_START, GOAL_Z, matBall });
+const replay = initReplay({ camera, ball, state, s2, levels, gfxLevel: () => gfx.level, GOAL_Z });
 window.__attack = attack;
 const doReset = () => { goalEl.className = ''; resetBall(); };
 const resetBtn = $('reset');
@@ -1022,9 +1036,11 @@ function kick(p) {
     s2.onKick(sh);
     sfx('kick');
     state.phase = 'flying'; state.shotTime = 0; state.squash = 1; state.cross = null;
+    replay.arm();   // Round 55: start recording the flight for a possible goal replay
     grassBurst();
   };
   state.shots++; state.last = sh;
+  camFx.boost = 0.05 + sh.power * 0.13;   // Round 55: a harder shot swells the view for a sense of speed
   $('shots').textContent = state.shots;
   // the shooter runs up first, the ball leaves when his foot arrives (in attack mode the friend shoots)
   const wait = attack && attack.shooting() ? (attack.kickRunup() || 0) : (s2.heroKick ? s2.heroKick() : 0);
@@ -1049,19 +1065,28 @@ function endShot(scored) {
     const star = s2.bonus(state.cross); if (star) { s2.addStar(); look.sparkle(state.cross); }
     look.flash();
     showMessage(star ? 'هدف الزاوية!' : 'جوووول!', false); confetti(!!star); state.excite = 1; state.netWobble = 1.6; if (star) state.slowT = 1.9; bigScreen.goal(); if (gfx.level !== 'low') goalGlowT = 1;
+    camFx.goal = 1;   // Round 55: a small dolly toward the goal, then back
+    waveT = 0;        // Round 55: the crowd wave starts at one end of the stand
+    if (s2.react) s2.react(true);   // Round 55: wall holds its head, keeper slumps, two friends run to Jawad
     netHit.x = ball.position.x; netHit.y = Math.min(GOAL_H, Math.max(0.2, ball.position.y)); netHit.t = 1;
     chant(); sfx('goal');
     coachSay(star ? 'corner' : 'goal');
   } else {
     if (!state.saved) showMessage('حاول مرة ثانية يا بطل!', true);
     coachSay(state.saved ? 'save' : 'miss');
-    if (state.saved) sfx('save');
+    if (state.saved) { sfx('save'); sfx('groan'); if (s2.react) s2.react(false); }   // Round 55: crowd groans, keeper celebrates his save
+    else if (state.cross && ((Math.abs(state.cross.x) > 2.7 && Math.abs(state.cross.x) < 5.4) || (state.cross.y > 1.7 && state.cross.y < 3.8))) {   // just past the post or the bar
+      sfx('ooh'); oohT = 0; oohX = state.cross.x;
+    }
   }
   if (s2.heroReact) s2.heroReact(scored);
   levels.onShot(scored, state.cross, state.last, scored && s2.bonus(state.cross));
-  resetTimer = setTimeout(() => { goalEl.className = ''; resetBall(); }, scored ? 2600 : 1800);
+  const replayWait = replay.maybe(scored, scored && !!s2.bonus(state.cross));   // Round 55: goal replay (high quality, levels only); corner goals keep their own slow-mo
+  const doReset = () => { if (replay.busy()) { resetTimer = setTimeout(doReset, 400); return; } goalEl.className = ''; resetBall(); };   // the ball never resets while a replay is pending or playing
+  resetTimer = setTimeout(doReset, replayWait || (scored ? 2600 : 1800));
 }
 function physicsStep(dt) {
+  if (state.phase === 'replay') return;   // Round 55: the replay drives the ball and keeper by hand
   s2.fixed(dt); mech.fixed(dt);
   if (attack) attack.fixed(dt);
   if (state.phase === 'flying' || state.phase === 'done' || state.phase === 'atkpass') {
@@ -1093,6 +1118,7 @@ function step(dt) {
 }
 const perf = (window.__perf = { fps: 0, min: 0, loadMs: null, acc: 0, n: 0, lo: 999, last: 0 });
 function frame() {
+  if (hiddenPause) { requestAnimationFrame(frame); return; }   // Round 55: frozen while the app is in the background
   const rawDt = clock.getDelta();
   // slow motion for a corner goal: the world runs at 30 percent speed for about 2 seconds, then eases back
   state.slowT = Math.max(0, (state.slowT || 0) - rawDt);
@@ -1104,7 +1130,11 @@ function frame() {
       adapt(perf.fps); ledTick(); } }
   state.t += dt;
   step(dt);
-  s2.update(dt); look.update(dt);
+  if (!replay.active()) s2.update(dt);   // the replay poses the keeper and hero from its recording instead
+  look.update(dt);
+  if (state.phase === 'flying') replay.record();
+  replay.update(dt);
+  if (state.phase === 'replay') extraSpin.identity();   // the recorded ball quaternion is the truth during a replay
   // sync ball
   ballHolder.position.copy(ball.position);
   ballMesh.quaternion.set(ball.quaternion.x, ball.quaternion.y, ball.quaternion.z, ball.quaternion.w);
@@ -1186,7 +1216,11 @@ function frame() {
   // crowd and flags
   state.excite = Math.max(0, state.excite - dt * 0.3);
   if (gfx.level === 'low') { if (window.__crowdAnim !== false) updateCrowd(state.t, state.excite); }
-  else { crowdMat2.uniforms.uTime.value = state.t; crowdMat2.uniforms.uExcite.value = state.excite; crowdMat2.uniforms.uAnim.value = window.__crowdAnim === false ? 0 : 1; }
+  else {
+    crowdMat2.uniforms.uTime.value = state.t; crowdMat2.uniforms.uExcite.value = state.excite; crowdMat2.uniforms.uAnim.value = window.__crowdAnim === false ? 0 : 1;
+    if (waveT >= 0) { waveT += dt / 1.8; if (waveT >= 1) { waveT = -1; crowdMat2.uniforms.uWaveAmp.value = 0; } else { crowdMat2.uniforms.uWaveX.value = -40 + waveT * 80; crowdMat2.uniforms.uWaveAmp.value = Math.sin(waveT * Math.PI) * 0.85; } }
+    if (oohT >= 0) { oohT += dt / 0.9; if (oohT >= 1) { oohT = -1; if (waveT < 0) crowdMat2.uniforms.uWaveAmp.value = 0; } else if (waveT < 0) { crowdMat2.uniforms.uWaveX.value = oohX; crowdMat2.uniforms.uWaveAmp.value = Math.sin(oohT * Math.PI) * 0.5; } }
+  }
   flags.forEach((f, i) => { f.rotation.y = Math.sin(state.t * 5 + i) * 0.25; });
   clouds.forEach((c, i) => { c.position.x += dt * (0.5 + (i % 3) * 0.3); if (c.position.x > 130) c.position.x = -130; });
   if (gfx.level !== 'low') clouds2.forEach((c, i) => { c.position.x += dt * (0.22 + (i % 2) * 0.14); if (c.position.x > 180) c.position.x = -180; });
@@ -1220,18 +1254,33 @@ function frame() {
     finalFx.fwT -= rawDt;
     if (finalFx.fwT <= 0) { finalFx.fwT = 0.4 + Math.random() * 0.35; firework(-13 + Math.random() * 26, 6.5 + Math.random() * 6, GOAL_Z - 2 - Math.random() * 6); }
     if (state.finalT <= 0) { cup.visible = false; finalBan.style.transform = 'translate(-50%,0) scale(0)'; if (s2.hero.p) { s2.hero.p.pose.armsUp = 0; s2.hero.p.root.rotation.y = Math.PI - 0.15; } }
+  } else if (replay.active()) {
+    replay.cam(dt);   // Round 55: side camera near the goal during the replay
   } else if (attack && attack.cameraOverride()) {
   attack.cam(dt);   // attack mode: the high wide attack camera (slides down for the shot)
   } else {
   // camera: stays behind the ball, follows a little while it flies
+  const dyn = gfx.level !== 'low' && window.__gfxExtras !== false;   // Round 55 effects: medium/high only
+  camFx.fly += (((state.phase === 'flying' && dyn) ? 1 : 0) - camFx.fly) * Math.min(1, dt * 3.2);
+  camFx.goal = Math.max(0, camFx.goal - dt * 0.8);
+  camFx.shake = Math.max(0, camFx.shake - dt * 2);
+  camFx.boost = Math.max(0, camFx.boost - dt * (state.phase === 'flying' ? 0.09 : 0.45));
   const target = CAM_LOOK;
-  const follow = state.phase === 'ready' ? 0 : 0.25;
+  const follow = state.phase === 'ready' ? 0 : 0.25 + camFx.fly * 0.5;
   const camGoal = CAM_POS.clone().add(new THREE.Vector3(ball.position.x * 0.2 * follow * 4, 0, 0));
+  if (dyn) {
+    camGoal.y -= camFx.fly * 1.15;                                                            // dip down as the ball flies
+    camGoal.z += camFx.fly * Math.max(-7, Math.min(0, (ball.position.z + 10) * 0.28));        // and chase it a little
+    camGoal.z -= camFx.goal * 2.4; camGoal.y -= camFx.goal * 0.35;                            // goal: dolly in, then ease back
+  }
   camera.position.lerp(camGoal, 0.08);
   // the look point follows the ball only inside a small box, so a wild shot never swings the camera away from the goal
   tmpV.set(Math.max(-7, Math.min(7, ball.position.x)), Math.max(0, Math.min(4, ball.position.y)), Math.max(-30, Math.min(-8, ball.position.z)));
   tmpV.copy(target).lerp(tmpV, follow);
+  if (dyn && camFx.goal > 0) tmpV.lerp(_goalLook, camFx.goal * 0.55);                         // glance at the goal mouth as it goes in
   camera.lookAt(tmpV);
+  if (dyn && camFx.shake > 0) { const s = camFx.shake * 0.02; camera.rotation.x += Math.sin(state.t * 61) * s; camera.rotation.y += Math.cos(state.t * 53) * s; }
+  if (dyn) { const fovNow = camFov(); if (Math.abs(fovNow - camera.fov) > 0.01) { camera.fov = fovNow; camera.updateProjectionMatrix(); } }
   }
   // attack overlay: the V pass cone and the circle under the best mate (redrawn every frame)
   if (attack && attack.active()) { clearTrail(); attack.overlay(tctx, DPR, pts); if (pts) drawSwipe(true); }
@@ -1281,12 +1330,18 @@ function onResize() {
   smaa.setSize(w * DPR, h * DPR);
   camera.aspect = w / h;
   // wide on landscape, a bit wider on portrait so the goal always fits
-  const baseFov = w / h < 1 ? 75 : 55;
-  camera.fov = 2 * Math.atan(Math.tan(baseFov * Math.PI / 360) / zoom) * 180 / Math.PI;   // zoom = narrower view
+  baseFovDeg = w / h < 1 ? 75 : 55;
+  camera.fov = camFov();   // zoom = narrower view, camFx.boost widens it a touch (Round 55)
   camera.updateProjectionMatrix();
   sizeTrail();
 }
 window.addEventListener('resize', onResize);
+// Round 55: pause when the app goes to the background, so the physics clock never jumps on return
+let hiddenPause = false;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenPause = true; }
+  else { clock.getDelta(); hiddenPause = false; }   // discard the time spent in the background
+});
 setZoom(zoom); state.zoom = zoom;
 onResize();
 booted = true;
@@ -1324,7 +1379,7 @@ window.addEventListener('wheel', (e) => { if (isBtn(e)) return; setZoomLevel(zoo
 camera.position.copy(CAM_POS);
 camera.lookAt(CAM_LOOK);
 frame();
-window.__game = { state, camera, kick, ball, renderer, endShot, finalWin, scene, attack };
+window.__game = { state, camera, kick, ball, renderer, endShot, finalWin, scene, attack, s2 };
 
 // Step 8: register the offline service worker (only on the live https site, not in dev).
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
