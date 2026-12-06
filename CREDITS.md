@@ -61,3 +61,6 @@
 
 ## Round 55 (filming and reactions)
 - No new external assets. The replay, camera moves, crowd wave and gasp, player reactions, knee-slide celebration, star pop and coin flight are all code on top of the already-credited Quaternius player models and the generated Round 15 crowd. The "آآآه", groan and star tick sounds are synthesized with the Web Audio API like all other sounds. Nothing to licence.
+
+## Round 18 (the free attack, batch A)
+- No new external assets. The shoot-from-anywhere aiming, the chase camera, the midfield starts and the keeper reading the real shooting point are all code on top of the already-credited Three.js scene and Quaternius player models. Nothing to licence.
