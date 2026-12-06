@@ -42,6 +42,19 @@ const SFX = {
   save(t) { tone('sine', 140, 70, t, 0.14, 0.5); noise(t, 0.12, 0.3, 'bandpass', 2200, 1); tone('sawtooth', 330, 220, t + 0.1, 0.4, 0.05); },
   goal(t) { noise(t, 0.35, 0.3, 'highpass', 2500, 0.7, 5000); crowd(t + 0.05, 2.4, 0.5); chant(t + 0.25); [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, t + 0.1 + i * 0.09, 0.3, 0.16)); },
   final(t) { crowd(t, 4.2, 0.55); chant(t + 0.3); chant(t + 1.7); [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone('triangle', f, f, t + 0.15 + i * 0.16, 0.34, 0.15)); },
+  // Round 55: the crowd gasps "aaah" when a shot passes just by the post or bar (short, generated, no files)
+  ooh(t) {
+    const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(760, t); f.frequency.exponentialRampToValueAtTime(430, t + 0.8); f.Q.value = 1.1; f.connect(master);
+    tone('sawtooth', 330, 200, t, 0.8, 0.05, f); tone('sawtooth', 390, 250, t + 0.05, 0.72, 0.04, f);
+    noise(t, 0.8, 0.16, 'bandpass', 950, 0.8, 520);
+  },
+  // Round 55: a soft disappointed "oooh" when the keeper saves
+  groan(t) {
+    const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(500, t); f.frequency.exponentialRampToValueAtTime(300, t + 0.7); f.Q.value = 1.2; f.connect(master);
+    tone('sawtooth', 245, 155, t, 0.7, 0.05, f); tone('sawtooth', 295, 190, t + 0.04, 0.62, 0.04, f);
+  },
+  // Round 55: a small bright tick as each end-screen star pops in
+  starTick(t) { tone('triangle', 990, 1320, t, 0.14, 0.22); tone('sine', 1980, 1980, t + 0.02, 0.09, 0.1); },
 };
 export function sfx(name) {
   if (!audioPrefs.sound) return;
