@@ -67,3 +67,6 @@
 
 ## Round 18 fix round
 - No new external assets. All fixes are code on the already-credited Three.js scene and Quaternius player models. Nothing to licence.
+
+## Round 19 fix round
+- No new external assets. All fixes are code on the already-credited Three.js scene and Quaternius player models. Nothing to licence.
