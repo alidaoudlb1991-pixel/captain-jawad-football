@@ -52,3 +52,6 @@
 
 ## Step 8 (performance, PWA)
 - No new external assets. The app icons are made from Ali's own cartoon illustration of Captain Jawad (already listed above). The developer credit line "المطور: أبو جواد" (Abu Jawad, kunya only, no surname) was requested by Ali and is shown on the start screen and in the settings screen.
+
+## Round 15 (graphics upgrade)
+- No new external assets. The crowd characters, stand roofs, bunting, big screen, LED boards, floodlights, clouds, birds, stars, fireworks, rain, puddles, ribbons, rings, glows and UI sheen are all made in code (Three.js geometry and generated canvas textures). Nothing to licence.
