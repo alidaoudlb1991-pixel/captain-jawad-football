@@ -59,6 +59,8 @@ function applyGfx() {
   gfx.bloom.strength = lv === 'ultra' ? 0.34 : lv === 'high' ? 0.22 : 0.28;
   gfx.bloom.threshold = lv === 'medium' ? 0.92 : 0.95;   // on high/ultra only really bright things glow: stars, cups, special balls, floodlights
   gfx.grade.enabled = lv !== 'low';
+  const wantShadow = (lv === 'high' || lv === 'ultra') && gfx.degrade === 0 ? 2048 : 1024;   // Round 15: sharper soft shadows on high/ultra, the ladder drops them back to 1024
+  if (sun.shadow.mapSize.x !== wantShadow) { sun.shadow.mapSize.set(wantShadow, wantShadow); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
 }
 function setSamples(n) {
   [gfx.composer.renderTarget1, gfx.composer.renderTarget2].forEach((t) => { if (t.samples !== n) { t.samples = n; t.dispose(); } });
