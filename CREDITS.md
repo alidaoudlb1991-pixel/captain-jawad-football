@@ -64,3 +64,6 @@
 
 ## Round 18 (the free attack, batch A)
 - No new external assets. The shoot-from-anywhere aiming, the chase camera, the midfield starts and the keeper reading the real shooting point are all code on top of the already-credited Three.js scene and Quaternius player models. Nothing to licence.
+
+## Round 18 fix round
+- No new external assets. All fixes are code on the already-credited Three.js scene and Quaternius player models. Nothing to licence.
