@@ -425,3 +425,16 @@ Toon Shading بتدرج 3 إلى 4 درجات (Gradient Map) مع حدود سو�
 - Known design notes for Ali (flagged, not bugs): teammates still stand near the goal, so the first pass from midfield is a long one (batches B/C territory); press defenders start near the goal and walk up slowly (batch C reworks defenders); shoot-anytime is batch B — batch A keeps pass-then-shoot.
 - Estimates for Ali to judge: distScale cap 1.8, shot speed cap 46, chase cam heights 3.8/5 m and distances 7.5/9 m, the per-level start spots.
 - Service worker bumped to cj-v25. Headless FPS is software-rendered and meaningless for Ali's Samsung; real numbers must come from his phone (target above 30 on high).
+
+## Round 18 fix round (batch A fixes after Ali's first test on iPhone/Telegram)
+- Pass cut guard: the old box-era rule killed any pass from the new midfield starts on its first tick. The boundary is now relative to the attack start point, and a lost ball says "ضاعت الكرة!" (neutral) instead of blaming a defender who is not there.
+- Pass reception: the pass now goes TO the chosen teammate (the swipe picks who, a rough line no longer sails past him), and the receive window scales with pass distance (long passes from midfield are catchable; speed window 12+0.3/m, catch radius +0.06/m capped +1.3, control assist inside 1.6+0.08/m - all estimates for Ali to judge).
+- First-entry/restart state: resetBall now restarts the attack attempt properly (no more half-classic state), and orientationchange/visualViewport resize listeners keep the canvas matched to the Telegram in-app browser window.
+- T-pose teammates/defenders: main never called attack.update(), so their animation mixers never advanced since Round 16. One-line call added; mates now idle/jog naturally.
+- Helper shots flew wide: the chase camera broke the xPerTan aim heuristic (a 7.5° swipe aimed 8.7 m off centre). Attack shots now reuse the CLASSIC camera's proven angle-to-target relation scaled by shot distance (classic levels byte-identical).
+- Marking defenders stood exactly on the pass lane and intercepted every straight pass; they now mark from the front-side (1.2 m, estimate), the lane stays open.
+- The "navy band" over the buttons: the ad boards' back faces were coloured 0x99a (deep navy) instead of 0x9999aa (grey) - invisible from the classic camera, glaring from the attack camera. One-digit colour fix; it was never a broken-state marker, it just shared first-entry timing with the real pass bug.
+- Star target moved to the right corner (x=2.3, estimate) in attack mode only via an optional setStarTarget parameter - the keeper no longer stands on it; no classic level uses the star, 1-30 untouched.
+- Goal replay: the keeper's post-goal slump/bow no longer leaks into the replay (bent-over keeper up close); the "إعادة" badge moved to the top-left corner (it overlapped the level banner) and shrank, and the "تخطي" button is smaller (18px/24px padding, estimates).
+- Keeper after a goal (live, not replay): the dive reach eases out instead of snapping to zero, the keeper rises and glides home smoothly during 'done'/'atkidle', his arms rest while conceding, and the slump envelope is slower (0.45s in / 0.7s out, estimates) - no more robotic pose mash.
+- Service worker bumped to cj-v26.
