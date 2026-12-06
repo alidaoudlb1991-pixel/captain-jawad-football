@@ -179,21 +179,39 @@ export async function loadPlayerAssets(base = './models/') {
 const cache = new Map();
 const kitMat = (key, main, trim, rough) => { const k = key + main + trim; if (!cache.has(k)) cache.set(k, kitMaterial(main, trim, rough)); return cache.get(k); };
 
+// Round 55: canvas texts (shirt numbers, name tags) are drawn before the webfont finishes loading on some phones,
+// so they come out in a fallback font. Register every drawn text and draw it again once document.fonts is ready.
+const fontRedraws = [];
+if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => { fontRedraws.forEach((f) => f()); });
+  if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { fontRedraws.forEach((f) => f()); });
+}
+
 const numCache = new Map();
 function numberMat(n, color = '#14233f', outline = '#ffffff') {
   const k = n + color + outline; if (numCache.has(k)) return numCache.get(k);
   const c = document.createElement('canvas'); c.width = 128; c.height = 160; const g = c.getContext('2d');
-  g.font = '900 140px "Lalezar", Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = outline; g.strokeText(String(n), 64, 84); g.fillStyle = color; g.fillText(String(n), 64, 84);
+  const drawNum = () => {
+    g.clearRect(0, 0, c.width, c.height);
+    g.font = '900 140px "Lalezar", Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.lineJoin = 'round'; g.lineWidth = 14; g.strokeStyle = outline; g.strokeText(String(n), 64, 84); g.fillStyle = color; g.fillText(String(n), 64, 84);
+  };
+  drawNum();
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+  fontRedraws.push(() => { drawNum(); tex.needsUpdate = true; });
   const m = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
   numCache.set(k, m); return m;
 }
 function nameSprite(text) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 128; const g = c.getContext('2d');
-  g.font = '800 78px "Lalezar","Cairo",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
-  g.lineJoin = 'round'; g.lineWidth = 16; g.strokeStyle = '#10203a'; g.strokeText(text, 256, 70); g.fillStyle = '#ffd23f'; g.fillText(text, 256, 70);
+  const drawName = () => {
+    g.clearRect(0, 0, c.width, c.height);
+    g.font = '800 78px "Lalezar","Cairo",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
+    g.lineJoin = 'round'; g.lineWidth = 16; g.strokeStyle = '#10203a'; g.strokeText(text, 256, 70); g.fillStyle = '#ffd23f'; g.fillText(text, 256, 70);
+  };
+  drawName();
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  fontRedraws.push(() => { drawName(); tex.needsUpdate = true; });
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
   s.scale.set(1.2, 0.3, 1); s.renderOrder = 4; return s;
 }
@@ -271,9 +289,21 @@ export function applyPose(p, pose) {
     rotWorld(root, bones.uL, Z, 0.5 + Math.max(0, k) * 0.3); rotWorld(root, bones.uR, Z, -0.5 - Math.max(0, -k) * 0.3);
   }
   if (pose.cross > 0.01) { const c = pose.cross, T = { ux: -0.3, lx: -1.2, ly: -2.4 }; rotWorld(root, bones.uL, X, c * T.ux); rotWorld(root, bones.uR, X, c * T.ux); rotWorld(root, bones.lL, X, c * T.lx); rotWorld(root, bones.lR, X, c * T.lx); rotWorld(root, bones.lL, Y, c * T.ly); rotWorld(root, bones.lR, Y, -c * T.ly); }
-  if (pose.bow > 0.01) { rotWorld(root, bones.spine, X, pose.bow * 0.55); rotWorld(root, bones.uR, X, pose.bow * -1.3); }
+  if (Math.abs(pose.bow) > 0.01) { rotWorld(root, bones.spine, X, pose.bow * 0.55); rotWorld(root, bones.uR, X, pose.bow * -1.3); }   // negative bow = lean back (Round 55 knee slide)
+  // Round 55: kneel (the knee-slide celebration): both calves folded under, thighs slightly back
+  if (pose.kneel > 0.01 && bones.tL) {
+    const k = pose.kneel;
+    rotWorld(root, bones.tL, X, k * 0.15); rotWorld(root, bones.tR, X, k * 0.15);
+    if (bones.cL) { rotWorld(root, bones.cL, X, k * 1.9); rotWorld(root, bones.cR, X, k * 1.9); }
+  }
   if (pose.slump > 0.01) { rotWorld(root, bones.spine, X, pose.slump * 0.28); if (bones.head) rotWorld(root, bones.head, X, pose.slump * 0.25); }
   if (pose.guard > 0.01) { rotWorld(root, bones.uL, X, pose.guard * -0.9); rotWorld(root, bones.uR, X, pose.guard * -0.9); }
+  // Round 55: hands on the head (the wall's reaction to a goal): arms up and folded in
+  if (pose.headHands > 0.01 && bones.uL) {
+    const c = pose.headHands;
+    rotWorld(root, bones.uL, Z, c * 2.3); rotWorld(root, bones.uR, Z, -c * 2.3);
+    if (bones.lL) { rotWorld(root, bones.lL, Z, -c * 1.5); rotWorld(root, bones.lR, Z, c * 1.5); }
+  }
   // fix round 2 (additive, on top of the rest): the keeper stretches both arms toward his dive side, elbows almost straight
   if (pose.reach > 0.01 && bones.uL) {
     const r = pose.reach, dir = pose.reachDir || 1;
