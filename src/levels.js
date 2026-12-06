@@ -37,7 +37,7 @@ css.textContent = `
 #lv-bar b{color:#ffd23f}
 #lv-bar i{font-style:normal;color:#8be9ff}
 @media (min-aspect-ratio:1/1){#lv-bar{top:calc(max(8px,env(safe-area-inset-top)) + 46px)}}
-#lv-menu{position:fixed;z-index:9;display:none;left:max(14px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 62px)}
+#lv-menu{position:fixed;z-index:9;display:none;left:max(14px,env(safe-area-inset-left));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 62px);white-space:nowrap}
 @media (min-aspect-ratio:1/1){#lv-menu{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 62px)}}
 @media (max-aspect-ratio:1/1){body.lvl .hint{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 122px) !important}}
 #lv-end{background:rgba(16,32,58,.72);display:flex;align-items:center;justify-content:center}
