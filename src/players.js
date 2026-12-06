@@ -5,6 +5,41 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { buildCartoonHead, geometryWithoutHead } from './cartoonhead.js';
 import * as SU from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { COLORS } from './colors.js';
+
+// Round 15: soft rim light and a thin cartoon outline for the players. Light and shadow only:
+// faces, bodies and shirt colours are untouched, exactly as Ali ruled.
+const RIM_K = { value: 0 };   // strength, set by the quality level (0 keeps the old look)
+const RIM_C = { value: new THREE.Color(1.0, 0.96, 0.85) };
+function rimify(m, key) {
+  const prev = m.onBeforeCompile;
+  m.onBeforeCompile = (sh) => {
+    if (prev) prev(sh);
+    sh.uniforms.uRimK = RIM_K; sh.uniforms.uRimC = RIM_C;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uRimK; uniform vec3 uRimC;')
+      .replace('#include <opaque_fragment>', '{ float rimF = pow(1.0 - saturate(dot(normalize(vNormal), normalize(vViewPosition))), 2.5); outgoingLight += uRimC * (rimF * uRimK); }\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => key;
+  return m;
+}
+// inverted-hull outline for skinned meshes: same skeleton, pushed along the normal, ink coloured like the ball and goal lines
+const OUT_MAT = new THREE.ShaderMaterial({
+  uniforms: { uThick: { value: 0.012 }, uColor: { value: new THREE.Color(COLORS.ink) } },
+  vertexShader: '#include <common>\n#include <skinning_pars_vertex>\nuniform float uThick;\nvoid main(){\n#include <skinbase_vertex>\n#include <beginnormal_vertex>\n#include <skinnormal_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>\ntransformed += normalize(objectNormal) * uThick;\n#include <project_vertex>\n}',
+  fragmentShader: 'uniform vec3 uColor; void main(){ gl_FragColor = vec4(uColor, 1.0); }',
+  side: THREE.BackSide,
+});
+function addOutline(sm) {
+  const o = new THREE.SkinnedMesh(sm.geometry, OUT_MAT);
+  o.bind(sm.skeleton, sm.bindMatrix);
+  o.frustumCulled = false; o.castShadow = false; o.userData.outline = true;
+  sm.parent.add(o);
+}
+export function setPlayerLook(o) {   // the quality switch calls this: rim strength + outline on/off
+  RIM_K.value = o.rim;
+  OUT_MAT.visible = o.outline;
+}
 
 const SHIRT = ['spine_01', 'spine_02', 'spine_03', 'clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r'];
 const SHORTS = ['pelvis', 'thigh_l', 'thigh_r'];
@@ -53,7 +88,7 @@ function kitMaterial(main, trim, rough = 0.85) {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uMain; uniform vec3 uTrim;').replace('#include <color_fragment>', 'diffuseColor.rgb = mix(uMain, uTrim, vColor.r);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.38;');
   };
   m.customProgramCacheKey = () => 'kitmat';
-  return m;
+  return rimify(m, 'kitmat');
 }
 
 export async function loadPlayerAssets(base = './models/') {
@@ -173,8 +208,9 @@ export function createPlayer(A, kit) {
     else if (k === 'socks') o.material = kitMat('k', kit.socks, kit.socksTrim ?? kit.socks);
     else if (k === 'boots') o.material = kitMat('b', kit.boots, kit.boots, 0.5);
     else if (k === 'gloves') { if (kit.gloves) o.material = kitMat('g', kit.gloves, kit.gloves, 0.6); else o.visible = false; }
-    else if (o.geometry.attributes.position.count > 5000) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0x3a2016); if (kit.cartoonHead) o.geometry = A.noHeadGeo; o.material.map = kit.boy ? A.boyTex : kit.match ? A.matchTex : kit.light ? A.skinTex : A.darkTex; if (kit.boy) o.material.emissive.set(0x2a1810); o.material.needsUpdate = true; }
+    else if (o.geometry.attributes.position.count > 5000) { o.material = o.material.clone(); o.material.emissive = new THREE.Color(0x3a2016); if (kit.cartoonHead) o.geometry = A.noHeadGeo; o.material.map = kit.boy ? A.boyTex : kit.match ? A.matchTex : kit.light ? A.skinTex : A.darkTex; if (kit.boy) o.material.emissive.set(0x2a1810); o.material = rimify(o.material, 'rimbody'); o.material.needsUpdate = true; }
   });
+  root.traverse((o) => { if (o.isSkinnedMesh && o.userData.kind !== 'gloves' && o.visible) addOutline(o); });
   if (kit.browColor != null) root.traverse((o) => { if (o.name === 'Eyebrows' && o.isMesh) { o.material = o.material.clone(); o.material.color.set(kit.browColor); } });
   let head; root.traverse((o) => { if (o.isBone && o.name === 'Head') head = o; });
   if (kit.fringe && A.fringeGeo) {
