@@ -1,6 +1,6 @@
 // Step 2: the goalkeeper, the defensive wall, cones and corner targets, plus a small settings panel.
 // Everything is built from simple shapes in code (no external files, no real players or clubs).
-import { BOOST } from './aim.js';
+import { BOOST, landingPoint } from './aim.js';
 import { shop } from './shop.js';
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
@@ -357,11 +357,37 @@ export function initStep2(ctx) {
       const d = k.dive;
       d.t += dt;
       if (d.t > L.delay) {
-        const dx = d.toX - k.x;
-        k.x += Math.sign(dx) * Math.min(Math.abs(dx), L.speed * dt);
-        const prog = clamp(Math.abs(k.x - d.x0) / Math.max(0.3, Math.abs(d.toX - d.x0)), 0, 1);
-        k.tilt = -Math.sign(d.toX - d.x0) * Math.min(1.15, Math.abs(d.toX - d.x0) * 0.35) * Math.min(1, prog * 1.5);
-        k.y = 1.05 + (d.jump ? 0.9 : 0.25) * Math.sin(Math.PI * Math.min(1, prog));
+        const dir = Math.sign(d.toX - d.x0) || 1;
+        if (d.hold === null) {
+          const dx = d.toX - k.x;
+          k.x += Math.sign(dx) * Math.min(Math.abs(dx), L.speed * dt);
+          const prog = clamp(Math.abs(k.x - d.x0) / Math.max(0.3, Math.abs(d.toX - d.x0)), 0, 1);
+          const reach = Math.min(1, prog * 1.5);
+          if (d.type === 'high') {          // high ball: up jump, arms overhead
+            k.tilt = -dir * 0.12 * reach;
+            k.y = 1.05 + clamp(d.toY - 1.35, 0.25, 1.0) * Math.sin(Math.PI * Math.min(1, prog));
+          } else if (d.type === 'mid') {    // mid ball: side dive at about 45 degrees, hands to the predicted height
+            const cy = clamp(d.toY - 0.78, 0.45, 1.05);
+            k.tilt = -dir * 0.78 * reach;
+            k.y = 1.05 + (cy - 1.05) * reach + 0.18 * Math.sin(Math.PI * Math.min(1, prog));
+          } else {                          // low ball: ground dive, lean 75-85 degrees, center near the ground
+            k.tilt = -dir * 1.4 * reach;
+            k.y = 1.05 + (0.58 - 1.05) * reach;
+          }
+          if (prog >= 1) d.hold = 0;
+        } else {   // natural landing: the ground dive slides a little and stops, the high jump lands back on his feet
+          d.hold += dt;
+          if (d.type === 'low') {
+            k.x += dir * Math.max(0, 1.1 - d.hold * 3) * dt;
+            k.tilt += (-dir * 1.5 - k.tilt) * Math.min(1, dt * 6);
+          } else if (d.type === 'high') {
+            k.y += (1.05 - k.y) * Math.min(1, dt * 5);
+            k.tilt += (0 - k.tilt) * Math.min(1, dt * 5);
+          } else {
+            k.y += (0.62 - k.y) * Math.min(1, dt * 4);
+            k.tilt += (-dir * 1.25 - k.tilt) * Math.min(1, dt * 4);
+          }
+        }
       }
     }
     // a saved ball: end the shot a moment later
@@ -376,15 +402,21 @@ export function initStep2(ctx) {
     state.saved = false;
     const L = LEVELS[settings.keeper];
     if (!L || !L.sway) return;
-    const guess = clamp(sh.target + (Math.random() * 2 - 1) * L.err, -3.1, 3.1);
-    k.dive = { t: 0, x0: k.x, toX: guess, jump: sh.loft > 0.14 };
+    // fix round 2: predict where the ball will actually arrive (spot AND height), then guess with an error
+    // on the side (the existing one) and a similar new error on the height. The height picks the dive type.
+    const pt = landingPoint(sh.yaw, sh.spd, sh.loft, sh.spinY);
+    const guess = clamp(pt.x + (Math.random() * 2 - 1) * L.err, -3.1, 3.1);
+    const guessY = Math.max(0.1, pt.y + (Math.random() * 2 - 1) * L.err * 0.5);
+    const type = guessY > 1.5 ? 'high' : guessY < 0.7 ? 'low' : 'mid';
+    k.dive = { t: 0, x0: k.x, toX: guess, toY: guessY, type, hold: null };
     real.hop = 0.0001;
   }
   function update(dt) {
     keeper.position.set(k.x, k.y + kExtra * 0.85, KEEPER_Z);
     keeper.rotation.z = k.tilt;
     const diving = !!k.dive && k.dive.t > (LEVELS[settings.keeper].delay || 0);
-    const armTarget = diving ? 1.35 : 0.55 + Math.sin(k.t * 3) * 0.12;
+    const dType = diving ? k.dive.type : null;   // cartoon keeper: arms follow the dive (up for a jump, along the lean for dives)
+    const armTarget = !diving ? 0.55 + Math.sin(k.t * 3) * 0.12 : dType === 'high' ? 1.5 : dType === 'mid' ? 0.35 : 0.15;
     k.arms += (armTarget - k.arms) * Math.min(1, dt * 12);
     K.armL.rotation.z = k.arms; K.armR.rotation.z = k.arms;
     k.joy = Math.max(0, k.joy - dt * 1.5);
@@ -393,7 +425,10 @@ export function initStep2(ctx) {
     if (real.on) {
       kPivot.position.set(k.x, k.y + kExtra, KEEPER_Z); kPivot.rotation.z = k.tilt;
       const up = clamp((k.arms - 0.55) / 0.8, 0, 1), joy = Math.sin(k.joy * Math.PI);
-      real.keeper.pose.armsUp = Math.max(up, joy, 0.12 + Math.sin(k.t * 3) * 0.05);
+      const dv = k.dive && k.dive.t > (LEVELS[settings.keeper].delay || 0) ? k.dive : null;
+      real.keeper.pose.armsUp = Math.max(dv && dv.type === 'high' ? 1 : up, joy, 0.12 + Math.sin(k.t * 3) * 0.05);
+      real.keeper.pose.reach = dv && dv.type !== 'high' ? 1 : 0;   // additive reach pose: arms stretch toward the dive
+      real.keeper.pose.reachDir = dv ? Math.sign(dv.toX - dv.x0) || 1 : 1;
       real.keeper.mixer.update(dt); applyPose(real.keeper, real.keeper.pose);
       if (real.hop > 0) { real.hop += dt; if (real.hop > 0.9) real.hop = 0; }
       const hp = real.hop > 0 ? Math.sin(Math.PI * Math.min(1, (real.hop - 0.15) / 0.6)) : 0;
