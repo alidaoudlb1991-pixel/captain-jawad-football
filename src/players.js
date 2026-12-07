@@ -298,6 +298,9 @@ export function applyPose(p, pose) {
   }
   if (pose.slump > 0.01) { rotWorld(root, bones.spine, X, pose.slump * 0.28); if (bones.head) rotWorld(root, bones.head, X, pose.slump * 0.25); }
   if (pose.guard > 0.01) { rotWorld(root, bones.uL, X, pose.guard * -0.9); rotWorld(root, bones.uR, X, pose.guard * -0.9); }
+  // Round 18 (attack mode): one-hand call for the ball - only the left arm rises. Inert unless a
+  // pose sets wave; the hero, keeper and wall never set it, so their look is unchanged.
+  if (pose.wave > 0.01 && bones.uL) { rotWorld(root, bones.uL, Z, pose.wave * 2.3); if (bones.lL) rotWorld(root, bones.lL, Z, pose.wave * 0.4); }
   // Round 55: hands on the head (the wall's reaction to a goal): arms up and folded in
   if (pose.headHands > 0.01 && bones.uL) {
     const c = pose.headHands;
