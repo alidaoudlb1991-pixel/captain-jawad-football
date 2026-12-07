@@ -116,7 +116,12 @@ export function initStep2(ctx) {
   }
 
   // keeper brain
-  const k = { x: 0, y: 1.05, tilt: 0, t: 0, dive: null, joy: 0, arms: 0.5, reachF: 0 };
+  const k = { x: 0, y: 1.05, tilt: 0, t: 0, dive: null, joy: 0, arms: 0.5, reachF: 0, out: 0 };
+  // Round 18 (C): attack mode only - the keeper guards his line (slides with the ball, steps out when
+  // the carrier closes in). attack.js flips this flag; levels 1-30 never turn it on, so their keeper
+  // behaves exactly as before.
+  let atkMove = false;
+  const setAttackMove = (on) => { atkMove = !!on; };
   ball.addEventListener('collide', (e) => {
     if (e.body === kBody && state.phase === 'flying' && !state.saved) {
       state.saved = true; state.savedAt = state.shotTime; k.joy = 1;
@@ -435,7 +440,18 @@ export function initStep2(ctx) {
       // dive + snapped poses looked robotic). In 'ready' he sways as before.
       const rec = state.phase === 'ready' ? 8 : 2.2;
       if (state.phase === 'ready') { const tx = Math.sin(k.t * L.sway) * L.amp; k.x += (tx - k.x) * Math.min(1, dt * 4); }
+      else if (atkMove && state.phase === 'atkidle') {
+        // Round 18 (C): slide along the goal line with the ball (limited speed, slower on easy),
+        // step out a little when the ball gets close (speeds/extents are estimates, Ali to judge)
+        const kspeed = 0.9 + L.speed * 0.18;
+        const txk = clamp(ball.position.x * 0.5, -2.4, 2.4);
+        const dxk = txk - k.x; k.x += Math.sign(dxk) * Math.min(Math.abs(dxk), kspeed * dt);
+        const dGoal = ball.position.z + 30;   // the goal line sits at z = -30
+        const outT = clamp((12 - dGoal) / 12, 0, 1) * 1.8;
+        k.out += (outT - k.out) * Math.min(1, dt * 3);
+      }
       else k.x += (0 - k.x) * Math.min(1, dt * 2.2);
+      if (!atkMove || state.phase !== 'atkidle') k.out += (0 - k.out) * Math.min(1, dt * 3);   // back on the line outside attack play
       k.y += (1.05 - k.y) * Math.min(1, dt * rec);
       k.tilt += (0 - k.tilt) * Math.min(1, dt * rec);
       k.dive = null;
@@ -479,9 +495,9 @@ export function initStep2(ctx) {
     // a saved ball: end the shot a moment later
     if (state.saved && state.phase === 'flying' && state.shotTime - state.savedAt > 0.9) endShot(false);
     // body follows the animation (kinematic, with speed so the ball gets a proper push)
-    const px = kBody.position.x, py = kBody.position.y;
-    kBody.velocity.set((k.x - px) / dt, (k.y + kExtra - py) / dt, 0);
-    kBody.position.set(k.x, k.y + kExtra, KEEPER_Z);
+    const px = kBody.position.x, py = kBody.position.y, pz = kBody.position.z;
+    kBody.velocity.set((k.x - px) / dt, (k.y + kExtra - py) / dt, (KEEPER_Z + k.out - pz) / dt);
+    kBody.position.set(k.x, k.y + kExtra, KEEPER_Z + k.out);
     kBody.quaternion.setFromEuler(0, 0, k.tilt);
   }
   function onKick(sh) {
@@ -498,7 +514,7 @@ export function initStep2(ctx) {
     real.hop = 0.0001;
   }
   function update(dt) {
-    keeper.position.set(k.x, k.y + kExtra * 0.85, KEEPER_Z);
+    keeper.position.set(k.x, k.y + kExtra * 0.85, KEEPER_Z + k.out);
     keeper.rotation.z = k.tilt;
     const diving = !!k.dive && k.dive.t > (LEVELS[settings.keeper].delay || 0);
     const dType = diving ? k.dive.type : null;   // cartoon keeper: arms follow the dive (up for a jump, along the lean for dives)
@@ -508,9 +524,9 @@ export function initStep2(ctx) {
     k.joy = Math.max(0, k.joy - dt * 1.5);
     K.head.position.y = 0.98 + Math.sin(k.joy * Math.PI) * 0.15 - (k.sad || 0) * 0.16;   // Round 55: head drops a touch when he concedes
     keeper.rotation.x = (k.sad || 0) * 0.12;                                            // and he bows forward a little, funny not sad
-    keeperBlob.position.x = k.x; keeperBlob.scale.setScalar(clamp(1 - (k.y - 1.05) * 0.4, 0.5, 1));
+    keeperBlob.position.x = k.x; keeperBlob.position.z = KEEPER_Z + k.out; keeperBlob.scale.setScalar(clamp(1 - (k.y - 1.05) * 0.4, 0.5, 1));
     if (real.on) {
-      kPivot.position.set(k.x, k.y + kExtra, KEEPER_Z); kPivot.rotation.z = k.tilt;
+      kPivot.position.set(k.x, k.y + kExtra, KEEPER_Z + k.out); kPivot.rotation.z = k.tilt;
       const up = clamp((k.arms - 0.55) / 0.8, 0, 1), joy = Math.sin(k.joy * Math.PI);
       const dv = k.dive && k.dive.t > (LEVELS[settings.keeper].delay || 0) ? k.dive : null;
       const conceding = reactScored && reactT >= 0;   // Round 18 fix: a clean, natural concede pose (Ali: robotic after goals)
@@ -538,6 +554,6 @@ export function initStep2(ctx) {
   const configure = (c) => { transient = !!c; setStarTarget(false); if (c) Object.assign(settings, c); else Object.assign(settings, JSON.parse(localStorage.getItem('cj_settings') || '{}')); apply(); transient = false; };
   // Round 55: the replay recorder needs the keeper rig (pivot + skinned or cartoon keeper) to record and replay the dive
   const keeperRig = () => ({ pivot: kPivot, realK: real.on ? real.keeper : null, cartoon: keeper, KEEPER_Z });
-  return { keeperSize, wallMove, configure, fixed, update, onKick, onReset, bonus, addStar, heroKick, heroReact, react, hero, setMate, setStarTarget, playerAssets: () => real.A, keeperRig };
+  return { keeperSize, wallMove, configure, fixed, update, onKick, onReset, bonus, addStar, heroKick, heroReact, react, hero, setMate, setStarTarget, playerAssets: () => real.A, keeperRig, setAttackMove };
   // (playerAssets lets attack mode clone the same free Quaternius models)
 }
