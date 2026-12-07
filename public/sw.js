@@ -1,7 +1,7 @@
 // Step 8: offline support. Round 19: NETWORK-FIRST - a fresh deploy reaches the phone on the next load
 // even while the old cache is still around (cache-first used to serve the stale bundle for a visit).
 // The cache is the offline fallback. Bump the version on every release so old bundles disappear.
-const CACHE = 'cj-v29';
+const CACHE = 'cj-v30';
 self.addEventListener('install', () => { self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
   e.waitUntil(
