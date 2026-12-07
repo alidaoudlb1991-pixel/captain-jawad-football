@@ -1,9 +1,14 @@
 // Round 16: attack mode (وضع الهجمة). Team play on the usual pitch: a high wide camera sees the
-// ball carrier, his mates (the friends, names overhead), the defenders and the goal. Only pass
-// swipes count here (aimAttack.js). The receiver of the last pass runs to the usual shooting
-// spot (0, -12), the camera drops to the normal shot camera, and the child shoots exactly as
-// always (aim.js untouched). A lost attack (intercepted pass or a defender reaching the carrier)
-// only shows the coach's kind message and restarts the attack - no punishment, no lost stars.
+// ball carrier, his mates (the friends, names overhead), the defenders and the goal.
+// Round 18 (B): any carrier shoots ANYTIME - there is no forced pass ladder and no lineup phase.
+// The drag itself decides: a mate really on the drag line (small tolerance) gets a foot pass,
+// a drag toward the goal is a shot (aim.js untouched, the usual kick), any other drag is a space
+// pass along the drag line that the nearest free attacker runs onto. The pass follows the finger,
+// never a snap to the mate (Ali). A lost attack (intercepted pass or a defender reaching the
+// carrier) only shows the coach's kind message and restarts the attack - no punishment.
+// Round 18 (C): mates patrol short paths ahead and wave for the ball, defenders keep moving
+// (the presser only walks in after a short grace), the keeper slides on his line and steps out
+// (attack mode only, levels 1-30 untouched), the carrier jogs lightly in place.
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { createPlayer, applyPose } from './players.js';
@@ -15,12 +20,22 @@ const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vecto
 // where the attack starts by default (Round 18: midfield, not the box) and where mates stand (pitch meters, goal at z=-30)
 // levels.json can give each attack level its own `start` {x,z} for the ball carrier (wing, box edge, ...)
 const DEFAULT_START = { x: 0, z: 5 };
+// Round 18 (Ali): spaces widened - mates stand wider apart and defenders spread out, so there is
+// open room for passes and runs (the exact meters are estimates, Ali to judge)
 const MATE_SPOTS = {
-  1: [{ x: 3.0, z: -19.5 }],
-  2: [{ x: -2.4, z: -18.5 }, { x: 2.4, z: -23 }],
-  3: [{ x: -3.6, z: -17.2 }, { x: 0, z: -20.5 }, { x: 3.6, z: -23.8 }],
-};   // every hop of the chain must sit inside the 50-degree forward cone from the previous carrier
-const PRESS_SPOTS = [{ x: -2.4, z: -17 }, { x: 2.6, z: -16 }, { x: -1.2, z: -20 }];
+  1: [{ x: 4.5, z: -18.5 }],
+  2: [{ x: -4.6, z: -17 }, { x: 4.6, z: -22 }],
+  3: [{ x: -5.4, z: -16.5 }, { x: 0, z: -21 }, { x: 5.4, z: -24 }],
+};
+const PRESS_SPOTS = [{ x: -4, z: -16 }, { x: 4.2, z: -15 }, { x: -2, z: -20 }];
+// Round 18 (B): what a drag means (estimates, Ali to judge)
+const PASS_SNAP_DEG = 14;    // a mate within this angle of the drag line gets a foot pass
+const SHOT_CONE_DEG = 26;    // a drag this close to the goal direction is a shot
+const MAX_PASSES = 6;        // after six passes the only way on is a shot
+const SPACE_MIN = 7, SPACE_MAX = 20;   // space pass depth along the drag
+const PRESS_GRACE = 3;       // seconds before the presser starts walking at the carrier
+const MATE_JOG = 2;          // mates patrol at about 2 m/s
+const CHASE_SPEED = 5.2;     // the receiver sprints onto a space pass at about 5 m/s
 const FRIEND_KIT = { shirt: 0x2fa8ff, shirtTrim: 0xffffff, shorts: 0x14233f, shortsTrim: 0xffffff, socks: 0x2fa8ff, socksTrim: 0xffffff, boots: 0x111111, light: true };
 const FRIEND_HAIRS = [[0, 0x1a1008], [1, 0x6b4423], [0, 0x3a2412], [1, 0x111111], [1, 0x222222], [0, 0x0c0806], [1, 0x4a2c12]];
 const DEF_KITS = [
@@ -42,7 +57,7 @@ export function initAttack(ctx) {
   const matDef = new CANNON.Material('defender');
   world.addContactMaterial(new CANNON.ContactMaterial(matBall, matDef, { restitution: 0.35, friction: 0.3 }));
 
-  const S = { active: false, phase: 'idle', level: null, carrier: 'hero', mates: [], defs: [], receiver: -1, passes: 0, cutT: 0, didCurve: false, camT: 1, shotReady: false, swipe: null, best: -1, kickT: -1, waitRetry: 0 };
+  const S = { active: false, phase: 'idle', level: null, carrier: 'hero', mates: [], defs: [], receiver: -1, passes: 0, cutT: 0, didCurve: false, camT: 1, shotReady: false, swipe: null, best: -1, kickT: -1, waitRetry: 0, awaitT: 0, spaceTarget: null, spacePass: false };
 
   // blob shadows (same radial texture idea as step2)
   const blobTex = (() => {
@@ -120,9 +135,10 @@ export function initAttack(ctx) {
   function beginAttempt() {
     const hero = s2.hero.p;
     S.carrier = 'hero'; S.receiver = -1; S.passes = 0; S.cutT = 0; S.didCurve = false; S.kickT = -1; S.shotReady = false; S.swipe = null; S.best = -1;
+    S.awaitT = 0; S.spaceTarget = null; S.spacePass = false;
     if (hero) { place(hero, S.start.x, S.start.z, Math.PI); hero.pose = { kick: null }; }
     else S.needHeroPlace = true;   // assets still loading: place him the moment his model arrives (fixed() checks)
-    S.mates.forEach((m) => { if (!m.hero) place(m.p, m.home.x, m.home.z); if (m.p) { m.p.actions.Jog_Fwd_Loop.stop(); m.p.actions.Idle_Loop.reset().play(); } m.speed = 0; });   // the hero starts at the carrier spot even when he is also listed as a mate
+    S.mates.forEach((m) => { if (!m.hero) place(m.p, m.home.x, m.home.z); if (m.p) { m.p.actions.Jog_Fwd_Loop.stop(); m.p.actions.Idle_Loop.reset().play(); } m.speed = 0; m.wp = 0; m.waveT = 3 + Math.random() * 4; m.wave = 0; m.waveOn = 0; });   // the hero starts at the carrier spot even when he is also listed as a mate
     S.defs.forEach((d) => { place(d.p, d.home.x, d.home.z); d.body.position.set(d.home.x, 0.9, d.home.z); d.body.velocity.setZero(); });
     ball.position.set(S.start.x, 0.14, S.start.z + 0.42);
     ball.velocity.setZero(); ball.angularVelocity.setZero(); ball.quaternion.set(0, 0, 0, 1);
@@ -134,6 +150,7 @@ export function initAttack(ctx) {
     S.level = level; S.active = true; group.visible = true;
     S.start = (level.start && typeof level.start.x === 'number' && typeof level.start.z === 'number') ? { x: level.start.x, z: level.start.z } : { x: DEFAULT_START.x, z: DEFAULT_START.z };   // Round 18
     s2.configure({ keeper: level.keeper || 1, wall: 0, cones: false });
+    s2.setAttackMove(true);   // Round 18 (C): the keeper slides on his line and steps out - attack mode only
     s2.setStarTarget(true, 2.3);   // star sits in the right corner in attack mode (estimate, Ali to judge) - the keeper no longer stands on it
     build();
     sfx('whistle'); state.goals = 0; state.shots = 0;
@@ -145,6 +162,7 @@ export function initAttack(ctx) {
     if (!S.active) return;
     S.active = false; S.phase = 'idle'; S.level = null;
     clearUnits(); group.visible = false;
+    s2.setAttackMove(false);
     s2.setStarTarget(false);
     if (state.phase === 'atkidle' || state.phase === 'atkpass') state.phase = 'ready';
   }
@@ -171,6 +189,7 @@ export function initAttack(ctx) {
     return out;
   }
   const _cp = { x: 0, z: 0 };
+  // ---------- the drag decides: foot pass, space pass, or shot (Round 18 B, Ali's rules) ----------
   function handleSwipe(pts) {
     if (!S.active || S.phase !== 'await') return false;
     carrierPos(_cp);
@@ -178,28 +197,51 @@ export function initAttack(ctx) {
     const list = mpos.filter(Boolean);
     const res = computePass(pts, window.innerWidth, window.innerHeight, basisNow(), _cp, list);
     if (!res.ok) {
-      say(res.reason === 'cone' ? 'مرّر للأمام داخل المخروط الأصفر!' : 'اسحب أطول نحو زميلك!', true);
+      say('اسحب أطول على أرض الملعب!', true);
       return true;
     }
-    // map back to the real mate index (the carrier was filtered out)
-    let idx = -1; for (let i = 0, j = 0; i < S.mates.length; i++) { if (i === S.carrier) continue; if (j === res.mate) { idx = i; break; } j++; }
-    S.receiver = idx; S.passes++; S.passT = 0;
+    // 1) a mate really on the drag line (small tolerance) = foot pass; 2) a drag at the goal = shot;
+    // 3) anything else = a space pass along the drag that the nearest free attacker runs onto
+    const goalL = Math.hypot(-_cp.x, GOAL_Z - _cp.z) || 1;
+    const goalDeg = Math.acos(clamp((res.dirX * -_cp.x + res.dirZ * (GOAL_Z - _cp.z)) / goalL, -1, 1)) * 180 / Math.PI;
+    const footPass = res.mate >= 0 && res.mateDeg <= PASS_SNAP_DEG;
+    const wantShot = !footPass && goalDeg <= SHOT_CONE_DEG;
+    if (wantShot) {
+      S.phase = 'shoot';   // the shot happens from where the carrier stands - main's kick() takes it from here
+      ball.position.set(_cp.x, 0.14, _cp.z - 0.42); ball.velocity.setZero(); ball.angularVelocity.setZero();   // goal-side launch spot (Round 19)
+      return false;
+    }
+    if (S.passes >= MAX_PASSES) { say('ست تمريرات! سدّد الآن يا بطل!', true); return true; }
+    let idx = -1;
+    if (footPass) {
+      for (let i = 0, j = 0; i < S.mates.length; i++) { if (i === S.carrier) continue; if (j === res.mate) { idx = i; break; } j++; }
+    } else {
+      const d = clamp(res.pitchLen * 1.15, SPACE_MIN, SPACE_MAX);
+      S.spaceTarget = { x: clamp(_cp.x + res.dirX * d, -9, 9), z: clamp(_cp.z + res.dirZ * d, GOAL_Z + 3, 6) };
+      let bestT = 1e9;
+      for (let i = 0; i < S.mates.length; i++) {
+        if (i === S.carrier) continue;
+        const t = Math.hypot(mpos[i].x - S.spaceTarget.x, mpos[i].z - S.spaceTarget.z) / CHASE_SPEED;
+        if (t < bestT) { bestT = t; idx = i; }
+      }
+      if (idx < 0) { say('ما في زميل بالمساحة! مرّر نحو زميلك!', true); return true; }
+    }
+    S.receiver = idx; S.passes++; S.passT = 0; S.spacePass = !footPass;
     if (Math.abs(res.curve) > 0.35) S.didCurve = true;
-    const cp = carrierPos(_cp);
     const rm0 = S.mates[idx], rp0 = rm0.p ? rm0.p.root.position : rm0.home;
-    const dist0 = Math.hypot(rp0.x - cp.x, rp0.z - cp.z);
-    S.passDist = dist0;   // Round 18 fix: the receive window scales with how far the pass travels
-    // Round 18 fix 2: the pass goes TO the chosen mate - the swipe picks WHO, a rough line no longer sails past him
-    const toL = dist0 || 1; res.dirX = (rp0.x - cp.x) / toL; res.dirZ = (rp0.z - cp.z) / toL;
-    const spd = Math.min(res.speed, dist0 * 1.5 + 3.5);   // never blast it past a close mate
-    ball.position.set(cp.x, 0.14, cp.z);
+    const tgt = footPass ? { x: rp0.x, z: rp0.z } : S.spaceTarget;
+    const dist0 = Math.hypot(tgt.x - _cp.x, tgt.z - _cp.z);
+    S.passDist = dist0;   // the receive window scales with how far the pass travels
+    // the pass flies along the DRAG line itself (Ali) - no snap to the mate, he adjusts his run to meet it
+    const spd = footPass ? Math.min(res.speed, dist0 * 1.5 + 3.5) : clamp(dist0 * 1.1 + 2, 7, 12);   // a through ball rolls, it does not rocket (estimate, Ali to judge)
+    ball.position.set(_cp.x, 0.14, _cp.z);
     ball.velocity.set(res.dirX * spd * Math.cos(res.loft), spd * Math.sin(res.loft), res.dirZ * spd * Math.cos(res.loft));
     ball.angularVelocity.set(0, res.spinY, 0);
     S.phase = 'atkpass'; state.phase = 'atkpass'; state.squash = 0.7;
     sfx('kick');
-    // the receiver runs to meet the ball
+    // the receiver runs to meet the ball (foot pass) or sprints onto the open spot (space pass)
     const rm = S.mates[idx];
-    if (rm.p) { rm.p.actions.Idle_Loop.stop(); rm.p.actions.Jog_Fwd_Loop.reset().play(); }
+    if (rm.p) { rm.p.actions.Idle_Loop.stop(); rm.p.actions.Jog_Fwd_Loop.reset().play(); rm.p.actions.Jog_Fwd_Loop.timeScale = 1; }
     return true;
   }
 
@@ -219,19 +261,35 @@ export function initAttack(ctx) {
       return;
     }
     const hero = s2.hero.p;
+    // a shot swipe that the shot math rejected leaves S.phase='shoot' with no launch - fall back to waiting
+    if (S.phase === 'shoot' && state.phase === 'atkidle') {
+      S.shotT = (S.shotT || 0) + dt;
+      if (S.shotT > 0.6) { S.phase = 'await'; S.shotT = 0; }
+    } else S.shotT = 0;
     // the ball stays glued to the carrier's feet while waiting for the swipe
     if (S.phase === 'await') {
+      S.awaitT += dt;
       carrierPos(_cp);
       ball.position.set(_cp.x, 0.14, _cp.z + 0.42);
       ball.velocity.setZero(); ball.angularVelocity.setZero();
+      // Round 18 (C): the carrier jogs lightly in place with a slight sway - he never leaves the shot spot
+      const cp0 = S.carrier === 'hero' ? hero : (S.mates[S.carrier] && S.mates[S.carrier].p);
+      if (cp0) {
+        if (!cp0.actions.Jog_Fwd_Loop.isRunning()) { cp0.actions.Idle_Loop.stop(); cp0.actions.Jog_Fwd_Loop.reset().play(); cp0.actions.Jog_Fwd_Loop.timeScale = 0.7; }
+        cp0.root.rotation.y = Math.atan2(-cp0.root.position.x, GOAL_Z - cp0.root.position.z) + Math.sin(state.t * 1.6) * 0.05;
+      }
     }
-    // defenders
+    // defenders: everyone keeps moving (Round 18 C). The presser waits out a short grace, then walks
+    // slowly at the carrier - his touch restarts the attempt. Markers follow their mate, blockers sway.
     const pressSpd = PRESS_SPEED[S.level.world] || 1;
     S.defs.forEach((d) => {
       const px = d.body.position.x, pz = d.body.position.z;
       let tx = d.home.x, tz = d.home.z;
-      if (d.kind === 'press' && (S.phase === 'await' || S.phase === 'atkpass')) { carrierPos(_cp); tx = _cp.x; tz = _cp.z; }
-      if (d.kind === 'mark' && d.markIdx >= 0) { const m = S.mates[d.markIdx]; const mp = m.p ? m.p.root.position : m.home; tx = mp.x + (mp.x >= 0 ? 1 : -1) * 1.2; tz = mp.z + (MARK_DIST[S.level.world] || 1.6) * 0.6; }   // Round 18 fix: mark from the front-SIDE so the straight pass lane to the mate is open (estimate, Ali to judge)
+      if (d.kind === 'press' && (S.phase === 'await' || S.phase === 'atkpass')) {
+        if (S.awaitT > PRESS_GRACE) { carrierPos(_cp); tx = _cp.x; tz = _cp.z; }
+        else { tx = d.home.x + Math.sin(state.t * 0.8 + d.sway) * 0.8; tz = d.home.z + Math.cos(state.t * 0.6 + d.sway) * 0.6; }   // grace: he shifts on his spot
+      }
+      if (d.kind === 'mark' && d.markIdx >= 0) { const m = S.mates[d.markIdx]; const mp = m.p ? m.p.root.position : m.home; tx = mp.x + (mp.x >= 0 ? 1 : -1) * 1.2; tz = mp.z + (MARK_DIST[S.level.world] || 1.6) * 0.6; }   // mark from the front-SIDE so the straight pass lane to the mate is open (estimate, Ali to judge)
       if (d.kind === 'block') { tx = d.home.x + Math.sin(state.t * 0.8 + d.sway) * 0.4; tz = d.home.z; }
       // Round 19 fix: while the shooter lines up (and during the kick + flight) every defender stops and
       // keeps 2.2 m off the ball. Before this, a marker/presser walking home stood right in the launch lane
@@ -242,14 +300,17 @@ export function initAttack(ctx) {
         if (dlb < 2.2) { const f = 2.2 / (dlb || 1); tx = bx + dxb * f; tz = bz + dzb * f; } else { tx = px; tz = pz; }
       }
       const dx = tx - px, dz = tz - pz, dl = Math.hypot(dx, dz);
-      const spd = d.kind === 'press' ? pressSpd : 1.6;
+      const spd = d.kind === 'press' && S.awaitT > PRESS_GRACE ? pressSpd : 1.6;
       let vx = 0, vz = 0;
       if (dl > 0.25) { vx = dx / dl * Math.min(spd, dl * 3); vz = dz / dl * Math.min(spd, dl * 3); }
       d.body.velocity.set(vx, 0, vz);
       d.body.position.x += vx * dt; d.body.position.z += vz * dt;
       if (d.p) {
         d.p.root.position.x = d.body.position.x; d.p.root.position.z = d.body.position.z;
-        if (Math.abs(vx) + Math.abs(vz) > 0.1) d.p.root.rotation.y = Math.atan2(vx, vz);
+        if (Math.abs(vx) + Math.abs(vz) > 0.1) {
+          d.p.root.rotation.y = Math.atan2(vx, vz);
+          if (!d.p.actions.Jog_Fwd_Loop.isRunning()) { d.p.actions.Idle_Loop.stop(); d.p.actions.Jog_Fwd_Loop.reset().play(); d.p.actions.Jog_Fwd_Loop.timeScale = 0.8; }
+        } else if (d.p.actions.Jog_Fwd_Loop.isRunning()) { d.p.actions.Jog_Fwd_Loop.stop(); d.p.actions.Idle_Loop.reset().play(); }
         d.blob.position.x = d.body.position.x; d.blob.position.z = d.body.position.z;
       }
       // tackle: a pressing defender reaches the carrier
@@ -260,6 +321,34 @@ export function initAttack(ctx) {
       // interception by proximity (the collide listener covers direct hits; this catches near misses)
       if (S.phase === 'atkpass' && Math.hypot(ball.position.x - d.body.position.x, ball.position.z - d.body.position.z) < (INTERCEPT_R[S.level.world] || 0.5) && ball.position.y < 1.4) cut('intercept');
     });
+    // Round 18 (C): mates keep moving - short patrol paths ahead of their spots at ~2 m/s, random
+    // phase per player, and a one-hand call for the ball (~1 s up, then down) every few seconds
+    if (S.phase === 'await' || S.phase === 'atkpass') {
+      S.mates.forEach((m, i) => {
+        if (!m.p || i === S.carrier || m.hero) return;   // the carrier jogs in place; the hero's give-and-go run is below
+        if (S.phase === 'atkpass' && S.receiver === i) return;   // the receiver is sprinting to the ball
+        if (m.wp == null) { m.wp = 0; m.waveT = 3 + Math.random() * 4; m.wave = 0; }
+        const side = i % 2 ? -1 : 1;
+        const wx = m.home.x + (m.wp ? -1 : 1) * side * 1.4;
+        const wz = m.home.z - (m.wp ? 3.6 : 1.2);
+        const rp = m.p.root.position;
+        const dx = wx - rp.x, dz = wz - rp.z, dl = Math.hypot(dx, dz);
+        if (dl < 0.35) m.wp = 1 - m.wp;
+        else {
+          const sp = Math.min(MATE_JOG, dl * 3);
+          rp.x += dx / dl * sp * dt; rp.z += dz / dl * sp * dt;
+          m.p.root.rotation.y = Math.atan2(dx, dz);
+          if (!m.p.actions.Jog_Fwd_Loop.isRunning()) { m.p.actions.Idle_Loop.stop(); m.p.actions.Jog_Fwd_Loop.reset().play(); m.p.actions.Jog_Fwd_Loop.timeScale = 0.75; }
+        }
+        m.blob.position.x = rp.x; m.blob.position.z = rp.z;
+        // call for the ball: one hand up for about a second, then down (pose.wave eases in applyPose)
+        m.waveT -= dt;
+        if (m.waveT <= 0) { m.waveT = 5 + Math.random() * 4; m.waveOn = 1.0; }
+        if (m.waveOn > 0) { m.waveOn -= dt; m.wave = Math.min(1, (m.wave || 0) + dt / 0.15); }
+        else m.wave = Math.max(0, (m.wave || 0) - dt / 0.15);
+        m.p.pose.wave = m.wave;
+      });
+    }
     // the give-and-go run: when جواد is listed as a mate and someone else has the ball,
     // the hero jogs forward to his spot so the return pass is a real forward option
     const hm = S.mates.find((m) => m.hero);
@@ -269,40 +358,50 @@ export function initAttack(ctx) {
       if (dl > 0.3) {
         const sp = Math.min(4.2, dl * 3 + 0.8);
         rp.x += dx / dl * sp * dt; rp.z += dz / dl * sp * dt; hm.p.root.rotation.y = Math.atan2(dx, dz);
-        if (!hm.p.actions.Jog_Fwd_Loop.isRunning()) { hm.p.actions.Idle_Loop.stop(); hm.p.actions.Jog_Fwd_Loop.reset().play(); }
+        if (!hm.p.actions.Jog_Fwd_Loop.isRunning()) { hm.p.actions.Idle_Loop.stop(); hm.p.actions.Jog_Fwd_Loop.reset().play(); hm.p.actions.Jog_Fwd_Loop.timeScale = 1; }
       } else if (hm.p.actions.Jog_Fwd_Loop.isRunning()) { hm.p.actions.Jog_Fwd_Loop.stop(); hm.p.actions.Idle_Loop.reset().play(); }
     }
-    // receiver runs to meet the pass
+    // receiver runs to meet the pass: straight at the ball for a foot pass, onto the open spot for a space pass
     if (S.phase === 'atkpass') { S.passT = (S.passT || 0) + dt; if (S.passT > 4) { cut('lost'); return; } }
     if (S.phase === 'atkpass' && S.receiver >= 0) {
       const m = S.mates[S.receiver];
       if (m.p) {
         const rp = m.p.root.position;
-        const dx = ball.position.x - rp.x, dz = ball.position.z - rp.z, dl = Math.hypot(dx, dz);
-        if (dl > 0.2) { const sp = Math.min(5.0, dl * 4 + 1); rp.x += dx / dl * sp * dt; rp.z += dz / dl * sp * dt; m.p.root.rotation.y = Math.atan2(dx, dz); m.speed = sp; }
+        const v0 = ball.velocity, vl0 = Math.hypot(v0.x, v0.z);
+        let tx, tz;
+        if (S.spacePass) {
+          // space pass: the attacker runs ONTO the rolling ball - he aims where it will be, not where it is
+          const bd = Math.hypot(ball.position.x - rp.x, ball.position.z - rp.z);
+          const lead = Math.min(1.1, bd / CHASE_SPEED) * 0.85;
+          tx = ball.position.x + v0.x * lead; tz = ball.position.z + v0.z * lead;
+        } else { tx = ball.position.x; tz = ball.position.z; }   // foot pass: straight at the ball
+        const dx = tx - rp.x, dz = tz - rp.z, dl = Math.hypot(dx, dz);
+        if (dl > 0.2) { const sp = Math.min(CHASE_SPEED, dl * 4 + 1); rp.x += dx / dl * sp * dt; rp.z += dz / dl * sp * dt; m.p.root.rotation.y = Math.atan2(dx, dz); m.speed = sp; }
         m.blob.position.x = rp.x; m.blob.position.z = rp.z;
         const v = ball.velocity, vl = Math.hypot(v.x, v.z);
-        // Round 18 fix (estimates for Ali): a long midfield pass arrives faster, so the catch window grows with pass distance
+        const bdl = Math.hypot(ball.position.x - rp.x, ball.position.z - rp.z);
+        // a long midfield pass arrives faster, so the catch window grows with pass distance (estimates)
         const pd = S.passDist || 0, vmax = 12 + pd * 0.3, rdist = RECEIVE_DIST + Math.min(1.3, pd * 0.06);
-        if (dl < 1.6 + pd * 0.08 && vl < vmax) { v.x *= 1 - 6 * dt; v.z *= 1 - 6 * dt; }   // control assist: the pass settles at his feet
-        if (dl < rdist && vl < vmax) {
+        if (bdl < 1.6 + pd * 0.08 && vl < vmax) { v.x *= 1 - 6 * dt; v.z *= 1 - 6 * dt; }   // control assist: the pass settles at his feet
+        if (bdl < rdist && vl < vmax) {
           // controlled! the receiver is the new carrier and his name shows
           m.p.actions.Jog_Fwd_Loop.stop(); m.p.actions.Idle_Loop.reset().play();
           S.carrier = m.hero ? 'hero' : S.receiver; S.receiver = -1;   // a pass to جواد puts the hero himself back on the ball
-          state.phase = 'atkidle';
+          S.spacePass = false; S.spaceTarget = null;
+          state.phase = 'atkidle'; S.phase = 'await'; S.awaitT = 0;
           ball.velocity.setZero(); ball.angularVelocity.setZero();
           sfx('kick');
-          if (S.passes >= S.level.attack.passes) arriveShooter(m);   // Round 18: shoot from where the carrier stands, no run to the box
-          else { S.phase = 'await'; }
         }
       }
       // a pass nobody got: slow ball, out of the pitch, or into the goal area - the attack restarts
       const v = ball.velocity, vl = Math.hypot(v.x, v.z);
+      // space pass roll-out: grass drag brings the through ball to a stop soon after the target spot
+      if (S.spacePass && S.spaceTarget && (ball.position.x - S.spaceTarget.x) * v.x + (ball.position.z - S.spaceTarget.z) * v.z > 0) { v.x *= 1 - 2.2 * dt; v.z *= 1 - 2.2 * dt; }
       // Round 18 fix: the back boundary moves with the attack's start point - attacks now begin at midfield,
       // so the old fixed -6 line (written when attacks began near the box) killed every midfield pass at once
-      if ((vl < 0.9 && S.phase === 'atkpass') || ball.position.z < GOAL_Z - 4 || Math.abs(ball.position.x) > 20 || ball.position.z > S.start.z + 4) cut('lost');
+      if ((vl < 0.9 && S.phase === 'atkpass' && !S.spacePass) || ball.position.z < GOAL_Z - 4 || Math.abs(ball.position.x) > 20 || ball.position.z > S.start.z + 4) cut('lost');   // a space pass keeps its chase alive until the 4 s cap - the runner needs time to arrive
     }
-    // Round 18/19: while lining up the shot the ball stays glued at the shooter's feet, GOAL side - the
+    // Round 18/19: from the shot decision to the launch the ball stays glued at the shooter's feet, GOAL side -
     // midfield-side glue spot put the ball where defenders press, and launches clipped them (Round 19)
     if (S.phase === 'shoot' && state.phase !== 'flying' && state.phase !== 'kicking' && state.phase !== 'done') {
       carrierPos(_cp);
@@ -310,17 +409,7 @@ export function initAttack(ctx) {
       ball.velocity.setZero(); ball.angularVelocity.setZero();
     }
   }
-  function arriveShooter(m) {
-    // Round 18: the shooter stands where he received the ball and shoots from there
-    const shooter = S.carrier === 'hero' ? s2.hero.p : (m && m.p);
-    if (shooter) { shooter.root.rotation.y = Math.atan2(-shooter.root.position.x, GOAL_Z - shooter.root.position.z); shooter.pose = { kick: null }; shooter.actions.Jog_Fwd_Loop.stop(); shooter.actions.Idle_Loop.reset().play(); }
-    carrierPos(_cp);
-    ball.position.set(_cp.x, 0.14, _cp.z - 0.42); ball.velocity.setZero(); ball.angularVelocity.setZero();   // Round 19: goal-side, clear of pressing defenders
-    S.phase = 'shoot'; S.shotReady = true;
-    state.phase = 'ready';
-  }
-
-  // ---------- the shooter's kick for the final shot (main's kick() asks for the wait time) ----------
+  // ---------- the shooter's kick for the shot (main's kick() asks for the wait time) ----------
   function kickRunup() {
     if (!S.active || S.phase !== 'shoot') return null;
     const shooter = S.carrier === 'hero' ? s2.hero.p : S.mates[S.carrier] && S.mates[S.carrier].p;
@@ -364,7 +453,7 @@ export function initAttack(ctx) {
     camera.lookAt(_v2);
   }
   // where the attack shot is taken from, and the camera the child is looking through (for computeShotFrom)
-  function shotOrigin() { carrierPos(_cp); return { x: _cp.x, z: _cp.z - 0.42 }; }   // Round 19: the ball's real launch spot (glued goal-side of the shooter)
+  function shotOrigin() { return { x: ball.position.x, z: ball.position.z }; }   // the ball's real launch spot (glued goal-side of the shooter)
   function shotCam() { return { pos: [camera.position.x, camera.position.y, camera.position.z], look: [S.lookX || 0, 0.7, S.lookZ || -22], fovDeg: camera.fov }; }
 
   // ---------- overlay: the two soft yellow V lines and the circle under the best mate ----------
@@ -389,10 +478,10 @@ export function initAttack(ctx) {
         g.beginPath(); g.moveTo(_pa.x, _pa.y); g.lineTo(_pb.x, _pb.y); g.stroke();
       }
       g.setLineDash([]);
-      // the circle under the mate nearest the current swipe direction
+      // the circle under the mate only when he really sits on the drag line (foot pass candidate)
       if (swipePts && swipePts.length > 1) {
         const res = computePass(swipePts, window.innerWidth, window.innerHeight, basisNow(), _cp, S.mates.map((m) => ({ x: m.p ? m.p.root.position.x : m.home.x, z: m.p ? m.p.root.position.z : m.home.z })));
-        S.best = res.ok ? res.mate : -1;
+        S.best = res.ok && res.mate >= 0 && res.mateDeg <= PASS_SNAP_DEG ? res.mate : -1;
       } else S.best = -1;
       if (S.best >= 0) {
         const m = S.mates[S.best], mp = m.p ? m.p.root.position : m.home;
