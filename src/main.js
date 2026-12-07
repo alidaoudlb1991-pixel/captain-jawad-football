@@ -1035,7 +1035,8 @@ window.addEventListener('contextmenu', (e) => e.preventDefault());
 function kick(p) {
   if (attack && attack.handleSwipe(p)) return;   // attack mode: this swipe was a pass
   const atkO = attack && attack.shooting() ? attack.shotOrigin() : null;   // Round 18: attack shots leave from where the carrier stands
-  const sh = atkO ? computeShotFrom(atkO.x, atkO.z, p, window.innerWidth, window.innerHeight, attack.shotCam()) : computeShot(p, window.innerWidth, window.innerHeight);
+  const atkT = atkO && attack.shotTargetX ? attack.shotTargetX() : null;   // Round 22: the arrow head's goal-line x (attack only)
+  const sh = atkO ? computeShotFrom(atkO.x, atkO.z, p, window.innerWidth, window.innerHeight, attack.shotCam(), typeof atkT === 'number' ? atkT : undefined) : computeShot(p, window.innerWidth, window.innerHeight);
   if (!sh.ok) { hintEl.style.opacity = 1; showMessage('اسحب للأعلى!', true); return; }
   if (mech.onSwipe(sh)) return;
   const launch = () => {
