@@ -448,3 +448,23 @@ Toon Shading بتدرج 3 إلى 4 درجات (Gradient Map) مع حدود سو�
 - Keeper naturalness: the high-dive arms now rise smoothly as the dive gets going and top out at 0.85 (they snapped straight to 1 = bolt-upright arms-up "robot"); the concede slump is gentler (0.9 -> 0.4, bow 0.35 -> 0.15, estimates for Ali to judge).
 - Service worker: bumped to cj-v27 AND switched from cache-first to NETWORK-FIRST (cache = offline fallback), so a fresh deploy reaches the phone on the next load instead of one visit late.
 - Headless FPS is software-rendered and meaningless for Ali's phone; real numbers must come from his device.
+
+## Round 18 batches B+C (free team play + live movement, Ali's GO 2026-12-07)
+- Rollback tag: round18c-before (created before any edit, per Ali's rule). Levels 1-30 untouched: changes live in attack.js/aimAttack.js (attack mode only), plus two gated additive touches in shared code (below). aim.js, main.js, levels.json byte-identical.
+- B: the drag decides everything, and any carrier shoots ANYTIME (no forced pass, no lineup phase):
+  - A mate really on the drag line (within ~14 degrees, estimate) gets a foot pass with the green circle under him during the drag; a drag at the goal (within ~26 degrees of the goal direction, estimate) is a shot with the usual kick; any other drag is a space pass played along the drag line.
+  - The pass follows the FINGER, not a snap to the mate: the old override that repointed every pass exactly at the chosen mate is gone. Numeric proof 12/12 (drag right/left/forward/back/horizontal: direction matches the drag; the mate is only reported with his angle). Live-math ratio |vx|/|v| = 0.003 on a straight-up drag (the snap would give 0.19).
+  - Space pass: a rolling through ball (speed 7-12, grass roll-out past the target spot, estimates) and the nearest free attacker sprints (~5.2 m/s) onto where the ball WILL be, not where it is - verified end to end: flagged as space pass, the runner received on the move.
+  - Up to 6 passes per attempt; the 7th pass drag is refused with "ست تمريرات! سدّد الآن يا بطل!" and the shot still works (both verified).
+  - Shots leave from the ball's real position (shotOrigin reads the ball, not the carrier).
+  - A shot swipe the shot math rejects now falls back to waiting instead of sticking the phase.
+  - Long drags ending above the horizon no longer fail "sky": the drag is walked back to the farthest pitch point, direction stays true.
+- C: the pitch is alive:
+  - Mates patrol short paths ahead of their spots (~2 m/s, random phase per player, waypoint pairs) and call for the ball with one hand up ~1 s every 5-9 s (new inert pose.wave in players.js - shared-code touch, no other pose sets it).
+  - The carrier jogs lightly in place with a slight sway; his shot spot never moves.
+  - Defenders always move: markers follow their (now patrolling) mate, blockers sway, and the presser shifts on his spot for a 3 s grace, then walks slowly at the carrier - his touch restarts the attempt (closing verified: 21.3 m to 12.2 m and counting in a time-dilated headless run).
+  - Keeper (attack mode ONLY, via the new s2.setAttackMove flag - shared-code touch in step2.js, inert for levels 1-30): he slides along the goal line with the ball at a limited speed (slower on easy: 0.9 + diveSpeed*0.18, estimate) and steps out up to ~1.8 m when the ball gets within ~12 m of goal. Verified: slides toward the ball side, steps out when the carrier is near.
+  - Low graphics keeps the 2-defender cap (unchanged rule).
+- Spacing (Ali, same round): teammate spots and press spots widened (mates to ~4.5-5.4 m wide, pressers out to ~4 m wide, estimates for Ali to judge) so there is open room for passes and runs.
+- Headless testing note: the headless browser runs the game ~7x slower than real time, so the full tackle and a 6-pass chain could not run to completion there; they are direction/code-verified and need Ali's phone for the final feel. Headless FPS stays meaningless - real numbers from Ali's phone.
+- Service worker bumped to cj-v28 (network-first since Round 19).
