@@ -76,3 +76,6 @@
 
 ## Verification fix round
 - No new external assets. Both fixes are code on the already-credited Three.js scene. Nothing to licence.
+
+## Round 20 (pass arrow)
+- No new external assets. The arrow is code plus a tiny generated canvas gradient on the already-credited Three.js scene. Nothing to licence.
