@@ -79,3 +79,6 @@
 
 ## Round 20 (pass arrow)
 - No new external assets. The arrow is code plus a tiny generated canvas gradient on the already-credited Three.js scene. Nothing to licence.
+
+## Round 21 (shot arrow)
+- No new external assets. The curved arrow strip and the star glow ring are code plus the same tiny generated canvas gradient on the already-credited Three.js scene. Nothing to licence.
