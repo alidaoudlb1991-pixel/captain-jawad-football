@@ -51,34 +51,78 @@ T('31 pass received by a teammate',got);
 // Round 21 permanent check: pass -> shot -> goal ON THE GOLDEN STAR (up to 3 attempts). The attack shot
 // maps the swipe by its screen ANGLE (chord), so we calibrate: one probe shot measures cross.x, the next
 // chords are solved from it (target = 1.2*xPerTan*tan(chord)*distScale, xPerTan measured live).
-const swipeChord=async(chord,lenPx)=>{
+// Round 22 permanent check: the drag is GUIDED BY THE ARROW ITSELF (the child's real flow): move the
+// finger while reading S.arrowEnd/S.arrowWhy, steer the head onto the target, release. No angle math.
+const dragGuide=async(targetX,wantStar)=>{
+ // a child's real flow, headless-readable: adjust the drag from the arrow for the FIRST FEW moves only,
+ // then run straight, so the sampled early/late angles match (no accidental curve spin) and power stays high.
  const bp=await j(`(()=>{const px=${proj};const b=__game.ball.position;const a=px(b.x,0.2,b.z);return JSON.stringify({x:a.x,y:a.y+40})})()`);
- const cl2=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
- const sx=cl2(bp.x,2,298),sy=cl2(bp.y,2,598),ex=cl2(sx+lenPx*Math.sin(chord),2,298),ey=cl2(sy-lenPx*Math.cos(chord),2,598);
- await evl(`(()=>{const c=document.querySelector('canvas');const o={bubbles:true,pointerId:1,isPrimary:true,clientX:${sx},clientY:${sy}};c.dispatchEvent(new PointerEvent('pointerdown',o));let i=0;const t=setInterval(()=>{i++;const f=i/10;c.dispatchEvent(new PointerEvent('pointermove',Object.assign({},o,{clientX:${sx}+(${ex}-${sx})*f,clientY:${sy}+(${ey}-${sy})*f})));if(i>=10){clearInterval(t);c.dispatchEvent(new PointerEvent('pointerup',Object.assign({},o,{clientX:${ex},clientY:${ey}})))}},40);return 1})()`);
+ const sx=Math.max(2,Math.min(298,bp.x)),sy=Math.max(2,Math.min(598,bp.y));
+ await evl(`(()=>{const c=document.querySelector('canvas');c.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerId:1,isPrimary:true,clientX:${sx},clientY:${sy}}));return 1})()`);
+ let chord=0,gain=0.3,seen=null,lx=sx,ly=sy-60,len=60;
+ for(let i=1;i<=5;i++){
+   len=60*i;
+   const ex=Math.max(2,Math.min(298,sx+len*Math.sin(chord))),ey=Math.max(2,Math.min(598,sy-len*Math.cos(chord)));
+   lx=ex;ly=ey;
+   await evl(`(()=>{const c=document.querySelector('canvas');c.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerId:1,isPrimary:true,clientX:${ex},clientY:${ey}}));return 1})()`);
+   await sleep(170);
+   const a=await j(`JSON.stringify({why:__game.attack._state.arrowWhy,ex:__game.attack._state.arrowEnd?+__game.attack._state.arrowEnd.x.toFixed(2):null})`);
+   if(a&&wantStar&&a.why==='star')break;
+   if(a&&a.ex!=null){
+     if(Math.abs(a.ex-targetX)<0.3)break;
+     if(seen!==null&&Math.abs(a.ex-targetX)>Math.abs(seen-targetX)+0.05)gain=-gain;
+     seen=a.ex;
+     const d=(targetX-a.ex)*gain;
+     chord=Math.max(-1.2,Math.min(1.2,chord+Math.max(-0.3,Math.min(0.3,d))));
+   }
+ }
+ // keep steering gently while running straight, in case the carrier or camera moved
+ for(let i=0;i<20;i++){
+   len+=26;
+   const ex=Math.max(2,Math.min(298,sx+len*Math.sin(chord))),ey=Math.max(2,Math.min(598,sy-len*Math.cos(chord)));
+   lx=ex;ly=ey;
+   await evl(`(()=>{const c=document.querySelector('canvas');c.dispatchEvent(new PointerEvent('pointermove',{bubbles:true,pointerId:1,isPrimary:true,clientX:${ex},clientY:${ey}}));return 1})()`);
+   if(i%5===4){
+     await sleep(140);
+     const a=await j(`JSON.stringify({why:__game.attack._state.arrowWhy,ex:__game.attack._state.arrowEnd?+__game.attack._state.arrowEnd.x.toFixed(2):null})`);
+     if(a&&wantStar&&a.why==='star'){/* keep the same line, just longer */}
+     else if(a&&a.ex!=null&&Math.abs(a.ex-targetX)>0.3){const d=(targetX-a.ex)*0.08;chord=Math.max(-1.2,Math.min(1.2,chord+Math.max(-0.06,Math.min(0.06,d))))}
+   }
+   await sleep(50);
+ }
+ const fin=await j(`JSON.stringify({why:__game.attack._state.arrowWhy,ex:__game.attack._state.arrowEnd?+__game.attack._state.arrowEnd.x.toFixed(2):null})`);
+ await evl(`(()=>{const c=document.querySelector('canvas');c.dispatchEvent(new PointerEvent('pointerup',{bubbles:true,pointerId:1,isPrimary:true,clientX:${lx},clientY:${ly}}));return 1})()`);
+ return fin;
 };
-let starGoal=false,tries31=0,chord=0.437,xPerTanEff=null,lastEnd=null,flew31=false;
 const waitAwait31=async()=>{for(let i=0;i<70;i++){const c=await j(`JSON.stringify({ap:__game.attack._state.phase,carrier:String(__game.attack._state.carrier)})`);if(c&&c.ap==='await')return c.carrier;await sleep(400)}return null};
 const passToMate31=async()=>{await swipeAt(0,1.0,-20,300);for(let i=0;i<70;i++){await sleep(400);const c=await j(`JSON.stringify({ap:__game.attack._state.phase,carrier:String(__game.attack._state.carrier)})`);if(c&&c.ap==='await'&&c.carrier!=='hero')return true}return false};
+const readyOnMate31=async()=>{const c=await waitAwait31();if(c===null)return false;if(c==='hero')return passToMate31();return true};
+const shotEnd=async()=>{let end=null,flew=false;for(let i=0;i<60;i++){await sleep(400);const p=(await evl(`__game.state.phase`))?.value;if(p==='flying'||p==='kicking')flew=true;if(p==='done'){end=await j(`JSON.stringify({scored:__game.state.scored,saved:__game.state.saved,stars:__game.state.stars||0,cross:__game.state.cross?{x:+__game.state.cross.x.toFixed(2),y:+__game.state.cross.y.toFixed(2)}:null})`);break}}return{end,flew}};
+const backToMate31=async()=>{const c=await j(`JSON.stringify({ap:__game.attack._state&&__game.attack._state.phase})`);if(c&&c.ap)return readyOnMate31();await enter(31,'await');return readyOnMate31()};
+// [4b] Round 22 regression: from the wide receiver, aim at +1.5 (off the keeper, off the star). The old math
+// sent this drag to x~-1.3 (Ali's "I aim middle, it goes left"); the fix must cross within 0.7 of the aim.
+let midOk=false,midEnd=null,midTries=0;
+for(let k=0;k<3&&!midOk;k++){
+ midTries++;
+ if(!await backToMate31())break;
+ await dragGuide(1.5,false);
+ const r=await shotEnd(); midEnd=r.end;
+ midOk=!!(r.end&&r.end.cross&&Math.abs(r.end.cross.x-1.5)<0.7);
+}
+T('31 aimed shot follows the arrow (no far-side drift)',midOk,`aim=1.5 attempts=${midTries} last=${JSON.stringify(midEnd)}`);
+// [4c] pass -> arrow snapped to the star -> goal ON THE STAR (up to 3 attempts; keeper can still win one)
+let starGoal=false,tries31=0,lastEnd=null,lastAim=null,flew31=false;
 for(let k=0;k<3&&!starGoal;k++){
  tries31++;
- const c=await waitAwait31();
- if(c===null)break;
- if(c==='hero'){const ok=await passToMate31();if(!ok)continue}
+ if(!await backToMate31())break;
  const st0=(await j(`__game.state.stars||0`))||0;
- if(!xPerTanEff)chord=[1.26,0.9,-0.4][tries31-1]||1.26; await swipeChord(chord,520);
- let end=null;for(let i=0;i<60;i++){await sleep(400);const p=(await evl(`__game.state.phase`))?.value;if(p==='flying'||p==='kicking')flew31=true;if(p==='done'){end=await j(`JSON.stringify({scored:__game.state.scored,saved:__game.state.saved,stars:__game.state.stars||0,cross:__game.state.cross?{x:+__game.state.cross.x.toFixed(2),y:+__game.state.cross.y.toFixed(2)}:null})`);break}}
- lastEnd=end;
- starGoal=!!(end&&end.scored&&end.stars>st0);
- if(!starGoal&&end&&end.cross){
-   const e=Math.abs(end.cross.x)>0.3&&Math.abs(end.cross.x)<13?end.cross.x/Math.tan(chord):null;
-   if(e&&isFinite(e))xPerTanEff=e;   // cross.x = xPerTanEff * tan(chord)
-   if(xPerTanEff){chord=Math.atan(2.3/(1.2*xPerTanEff));if(Math.abs(chord)>1.2)chord=Math.sign(chord)*1.2}
-   else chord+=0.08;
- }
+ lastAim=await dragGuide(2.3,true);
+ const r=await shotEnd(); lastEnd=r.end; flew31=flew31||r.flew;
+ starGoal=!!(r.end&&r.end.scored&&r.end.stars>st0);
 }
 T('31 immediate shot after receiving',flew31);
-T('31 pass -> shot -> goal ON THE STAR',starGoal,`attempts=${tries31} last=${JSON.stringify(lastEnd)} chord=+${chord.toFixed(3)} xPerTanEff=${xPerTanEff&&+xPerTanEff.toFixed(2)}`);
+T('31 arrow drag snaps onto the star',!!(lastAim&&lastAim.why==='star'),JSON.stringify(lastAim));
+T('31 pass -> shot -> goal ON THE STAR',starGoal,`attempts=${tries31} last=${JSON.stringify(lastEnd)}`);
 await evl(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>/الخريطة|خريطة/.test(b.textContent));if(b)b.click();return 1})()`);await sleep(800);
 }
 // [2][3] level 12: graze-goal counts + counter consistency
