@@ -73,6 +73,81 @@ export function initAttack(ctx) {
     b.rotation.x = -Math.PI / 2; b.position.y = 0.035; group.add(b); return b;
   };
 
+  // ---------- Round 20: the pass arrow. ONE flat plane just above the pitch, updated per frame ----------
+  // while the child drags. Thin and nearly see-through at the feet, wide and solid yellow at the head,
+  // with a triangular head. Snaps onto a teammate on the drag line (small pulse); turns pale orange
+  // when the line runs through a defender. Classic levels never see it (it lives in the attack group).
+  const ARROW_Y = 0.06, ARROW_YELLOW = 0xffe600, ARROW_WARN = 0xffc07a, ARROW_GUARD = 0.8;   // warn radius = estimate, Ali to judge
+  const arrowTex = (() => {
+    const c = document.createElement('canvas'); c.width = 4; c.height = 128;
+    const g = c.getContext('2d');
+    const gr = g.createLinearGradient(0, 128, 0, 0);   // v=0 (tail) -> v=1 (head)
+    gr.addColorStop(0, 'rgba(255,255,255,0.10)');
+    gr.addColorStop(0.6, 'rgba(255,255,255,0.55)');
+    gr.addColorStop(1, 'rgba(255,255,255,1)');
+    g.fillStyle = gr; g.fillRect(0, 0, 4, 128);
+    return new THREE.CanvasTexture(c);
+  })();
+  const arrow = (() => {
+    // unit arrow along +Z (tail z=0 -> tip z=1), widths baked in pitch meters; scaled to length at runtime
+    const pos = new Float32Array([
+      -0.09, 0, 0, 0.09, 0, 0, 0.26, 0, 0.72,   // shaft widens toward the head
+      -0.09, 0, 0, 0.26, 0, 0.72, -0.26, 0, 0.72,
+      -0.39, 0, 0.72, 0.39, 0, 0.72, 0, 0, 1,   // head: 1.5x the shaft width
+    ]);
+    const uv = new Float32Array([0, 0, 1, 0, 1, 0.72, 0, 0, 1, 0.72, 0, 0.72, 0, 0.72, 1, 0.72, 0.5, 1]);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    const m = new THREE.MeshBasicMaterial({ map: arrowTex, color: ARROW_YELLOW, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(g, m);
+    mesh.renderOrder = 999; mesh.frustumCulled = false; mesh.visible = false;
+    group.add(mesh);
+    return mesh;
+  })();
+  function defenderOnLine(x0, z0, x1, z1) {
+    const dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz;
+    for (const d of S.defs) {
+      const p = d.body ? d.body.position : (d.p ? d.p.root.position : null);
+      if (!p) continue;
+      let t = L2 ? ((p.x - x0) * dx + (p.z - z0) * dz) / L2 : 0;
+      t = clamp(t, 0, 1);
+      if (Math.hypot(p.x - (x0 + dx * t), p.z - (z0 + dz * t)) < ARROW_GUARD) return true;
+    }
+    return false;
+  }
+  function updateArrow(swipePts) {
+    if (!S.active || S.phase !== 'await' || !swipePts || swipePts.length < 2) { S.arrowWhy = 'off:' + S.phase + ':' + (swipePts ? swipePts.length : 'null'); arrow.visible = false; return; }
+    carrierPos(_cp);
+    const res = computePass(swipePts, window.innerWidth, window.innerHeight, basisNow(), _cp, S.mates.map((m) => ({ x: m.p ? m.p.root.position.x : m.home.x, z: m.p ? m.p.root.position.z : m.home.z })));
+    if (!res.ok) { S.arrowWhy = 'nok:' + res.reason; arrow.visible = false; return; }
+    // the head reaches the point the ball will go to (the same rules handleSwipe will apply on release)
+    let end, snap = false;
+    if (res.mate >= 0 && res.mateDeg <= PASS_SNAP_DEG) {
+      const m = S.mates[res.mate], mp = m.p ? m.p.root.position : m.home;
+      end = { x: mp.x, z: mp.z }; snap = true;
+    } else {
+      const goalL = Math.hypot(-_cp.x, GOAL_Z - _cp.z) || 1;
+      const goalDeg = Math.acos(clamp((res.dirX * -_cp.x + res.dirZ * (GOAL_Z - _cp.z)) / goalL, -1, 1)) * 180 / Math.PI;
+      if (goalDeg > SHOT_CONE_DEG) {
+        const d = clamp(res.pitchLen * 1.15, SPACE_MIN, SPACE_MAX);
+        end = { x: clamp(_cp.x + res.dirX * d, -9, 9), z: clamp(_cp.z + res.dirZ * d, GOAL_Z + 3, 6) };
+      } else {
+        const d = Math.min(res.pitchLen, 26);
+        end = { x: _cp.x + res.dirX * d, z: _cp.z + res.dirZ * d };
+      }
+    }
+    const dx = end.x - _cp.x, dz = end.z - _cp.z, len = Math.hypot(dx, dz);
+    if (len < 0.8) { S.arrowWhy = 'short'; arrow.visible = false; return; }
+    S.arrowWhy = snap ? 'snap' : 'free';
+    arrow.position.set(_cp.x, ARROW_Y, _cp.z);
+    arrow.rotation.y = Math.atan2(dx, dz);
+    const pulse = snap ? 1 + 0.09 * Math.sin(state.t * 8) : 1;   // a gentle breathe when snapped to a mate
+    arrow.scale.set(pulse, 1, len);
+    arrow.material.color.setHex(defenderOnLine(_cp.x, _cp.z, end.x, end.z) ? ARROW_WARN : ARROW_YELLOW);
+    arrow.visible = true;
+  }
+
   function makeFriend(name, i) {
     const A = s2.playerAssets(); if (!A) return null;
     const [hair, hairColor] = FRIEND_HAIRS[i % FRIEND_HAIRS.length];
@@ -465,6 +540,7 @@ export function initAttack(ctx) {
   }
   const _pa = { x: 0, y: 0 }, _pb = { x: 0, y: 0 }, _pc = { x: 0, y: 0 };
   function overlay(g, dpr, swipePts) {
+    updateArrow(swipePts);   // the 3D pass arrow lives and dies with the drag (Round 20)
     if (!S.active || (S.phase !== 'await' && S.phase !== 'atkpass')) return;
     carrierPos(_cp);
     g.save(); g.scale(dpr, dpr);
@@ -512,5 +588,6 @@ export function initAttack(ctx) {
       beginAttempt();
     },
     _state: S,   // for the test drivers
+    _arrow: arrow,   // for the test drivers (Round 20)
   };
 }
