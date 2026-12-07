@@ -82,3 +82,6 @@
 
 ## Round 21 (shot arrow)
 - No new external assets. The curved arrow strip and the star glow ring are code plus the same tiny generated canvas gradient on the already-credited Three.js scene. Nothing to licence.
+
+## Round 22 (aiming fix)
+- No new external assets. Code only: the attack shot takes the arrow head's goal-line target. Nothing to licence.
