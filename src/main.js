@@ -1071,6 +1071,11 @@ function chant() {
 function endShot(scored) {
   if (state.phase === 'done') return;
   state.phase = 'done';
+  // verification-round fix: ask the level mechanics BEFORE celebrating. A ball in the net that the mechanics
+  // veto (outside the small goal, too weak, ...) is not a goal: no 'جوووول', no confetti, no goals-counter bump -
+  // only the veto reason shows (before, the celebration and the veto message fought and the counter went up anyway).
+  let vetoed = false;
+  if (scored && !(mech.allows(true, state.last) && (!attack || attack.allows(true)))) { scored = false; vetoed = true; }
   if (scored) {
     state.goals++; $('goals').textContent = state.goals;
     const star = s2.bonus(state.cross); if (star) { s2.addStar(); look.sparkle(state.cross); }
@@ -1083,7 +1088,7 @@ function endShot(scored) {
     chant(); sfx('goal');
     coachSay(star ? 'corner' : 'goal');
   } else {
-    if (!state.saved) showMessage('حاول مرة ثانية يا بطل!', true);
+    if (!state.saved && !vetoed) showMessage('حاول مرة ثانية يا بطل!', true);   // the veto reason is already on screen
     coachSay(state.saved ? 'save' : 'miss');
     if (state.saved) { sfx('save'); sfx('groan'); if (s2.react) s2.react(false); }   // Round 55: crowd groans, keeper celebrates his save
     else if (state.cross && ((Math.abs(state.cross.x) > 2.7 && Math.abs(state.cross.x) < 5.4) || (state.cross.y > 1.7 && state.cross.y < 3.8))) {   // just past the post or the bar
@@ -1120,7 +1125,9 @@ function step(dt) {
     state.shotTime += dt;
     const bp = ball.position;
     if (!state.cross && bp.z < GOAL_Z) state.cross = { x: +bp.x.toFixed(2), y: +bp.y.toFixed(2) };
-    if (!state.scored && !state.saved && bp.z < GOAL_Z - 0.2 && Math.abs(bp.x) < GOAL_W / 2 - 0.1 && bp.y < GOAL_H - 0.1) {
+    // verification-round fix (Ali's go): a keeper touch no longer kills the goal silently. Only a ball that
+    // still ends up inside the net counts; a real save never reaches the line, so his saves are unchanged.
+    if (!state.scored && bp.z < GOAL_Z - 0.2 && Math.abs(bp.x) < GOAL_W / 2 - 0.1 && bp.y < GOAL_H - 0.1) {
       state.scored = true; endShot(true);
     }
     const slow = ball.velocity.length() < 0.6 && bp.y < BALL_R + 0.15;
