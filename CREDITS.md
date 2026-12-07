@@ -73,3 +73,6 @@
 
 ## Round 18 (batches B+C)
 - No new external assets. The drag-decides play, space passes, patrols, waves, defender pressure and the keeper's line work are all code on the already-credited Three.js scene and Quaternius player models. Nothing to licence.
+
+## Verification fix round
+- No new external assets. Both fixes are code on the already-credited Three.js scene. Nothing to licence.
