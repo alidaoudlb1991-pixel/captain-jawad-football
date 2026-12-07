@@ -485,3 +485,11 @@ Toon Shading بتدرج 3 إلى 4 درجات (Gradient Map) مع حدود سو�
 - The arrowWhy field on the attack state is a test-only diagnostic (the headless suite drives real touch events and asserts appear/follow/snap/pulse/hide/orange/none-in-classic: 13/13).
 - Headless limits: feel, smoothness and real FPS can only be judged on Ali's phone.
 - Service worker bumped to cj-v30.
+
+## Round 21: shot arrow (attack mode)
+- The same single drag arrow now also previews SHOTS (a drag inside the goal cone, from the hero or from a teammate who received the ball): it bends a little with the drag's own curve (a touch more when the drag is angled; bulge capped at ~1.6 m so it stays a hint, not a boomerang - estimates, Ali to judge), and its head reaches the goal mouth so the golden star is in reach from midfield.
+- Star snap: when the arrow line passes within ~1.4 m of the golden star (estimate, Ali to judge), the head snaps onto it and a golden glow ring around the star appears and breathes until the drag ends. Release fires the usual shot - the shot math itself is untouched (aim.js, keeper, defenders, levels all as before).
+- The arrow is now a small segmented strip (11 rings) whose vertices are rewritten per frame - still ONE mesh, ONE canvas-gradient texture, no allocations per move, hidden the moment the finger lifts or the phase changes. Pass arrows stay pixel-identical to Round 20 (bend = 0). Classic levels 1-30 see nothing.
+- Not in this round (candidate, Ali's own note): a 2-second faded hint showing both arrows before the first two attack levels.
+- Headless limits: bend feel, glow readability and real FPS can only be judged on Ali's phone.
+- Service worker bumped to cj-v31 (network-first since Round 19).
