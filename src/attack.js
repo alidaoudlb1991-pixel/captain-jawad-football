@@ -9,6 +9,8 @@
 // Round 18 (C): mates patrol short paths ahead and wave for the ball, defenders keep moving
 // (the presser only walks in after a short grace), the keeper slides on his line and steps out
 // (attack mode only, levels 1-30 untouched), the carrier jogs lightly in place.
+// Round 21: the shot arrow - the same drag arrow bends a little with the drag's curve on a goal drag
+// (stronger when the drag is angled) and snaps onto the golden star, which glows. Nothing else moved.
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { createPlayer, applyPose } from './players.js';
@@ -73,11 +75,16 @@ export function initAttack(ctx) {
     b.rotation.x = -Math.PI / 2; b.position.y = 0.035; group.add(b); return b;
   };
 
-  // ---------- Round 20: the pass arrow. ONE flat plane just above the pitch, updated per frame ----------
-  // while the child drags. Thin and nearly see-through at the feet, wide and solid yellow at the head,
-  // with a triangular head. Snaps onto a teammate on the drag line (small pulse); turns pale orange
-  // when the line runs through a defender. Classic levels never see it (it lives in the attack group).
+  // ---------- Rounds 20+21: the pass & shot arrow. ONE flat strip just above the pitch, its vertices
+  // updated per frame while the child drags. Thin and nearly see-through at the feet, wide and solid
+  // yellow at the head, with a triangular head. A pass arrow flies straight (Round 20). A drag at the
+  // goal is the SHOT arrow (Round 21): it bends a little with the drag's own curve (a touch more when
+  // the drag is angled), and when its head comes near the golden star it snaps onto it and the star
+  // glows. Snaps onto a teammate on the drag line (small pulse); turns pale orange when the line runs
+  // through a defender. Classic levels never see it (it lives in the attack group).
   const ARROW_Y = 0.06, ARROW_YELLOW = 0xffe600, ARROW_WARN = 0xffc07a, ARROW_GUARD = 0.8;   // warn radius = estimate, Ali to judge
+  const ARROW_BEND = 0.22, ARROW_BEND_MAX = 3.2, ARROW_BEND_ANGLED = 1.3, ARROW_ANGLED_DEG = 8, STAR_SNAP = 1.4;   // curve strength / bulge cap / angled boost / angled from / star reach = estimates, Ali to judge
+  const STAR_G = { x: 2.3, y: 1.25 };   // the golden star sits here in attack mode (see s2.setStarTarget below)
   const arrowTex = (() => {
     const c = document.createElement('canvas'); c.width = 4; c.height = 128;
     const g = c.getContext('2d');
@@ -88,23 +95,30 @@ export function initAttack(ctx) {
     g.fillStyle = gr; g.fillRect(0, 0, 4, 128);
     return new THREE.CanvasTexture(c);
   })();
+  // a segmented strip so the shot arrow can bend: 9 shaft rings up to the head base at t=0.72,
+  // then the wide head base and the tip. Positions are rewritten per frame in pitch (world) meters.
+  const ARROW_T = [0, 0.09, 0.18, 0.27, 0.36, 0.45, 0.54, 0.63, 0.72, 0.72, 1];
+  const ARROW_HALF_W = (i) => i === 9 ? 0.39 : i === 10 ? 0 : 0.09 + (0.26 - 0.09) * (ARROW_T[i] / 0.72);   // head base = 1.5x the shaft
   const arrow = (() => {
-    // unit arrow along +Z (tail z=0 -> tip z=1), widths baked in pitch meters; scaled to length at runtime
-    const pos = new Float32Array([
-      -0.09, 0, 0, 0.09, 0, 0, 0.26, 0, 0.72,   // shaft widens toward the head
-      -0.09, 0, 0, 0.26, 0, 0.72, -0.26, 0, 0.72,
-      -0.39, 0, 0.72, 0.39, 0, 0.72, 0, 0, 1,   // head: 1.5x the shaft width
-    ]);
-    const uv = new Float32Array([0, 0, 1, 0, 1, 0.72, 0, 0, 1, 0.72, 0, 0.72, 0, 0.72, 1, 0.72, 0.5, 1]);
+    const n = ARROW_T.length;
+    const pos = new Float32Array(n * 2 * 3);
+    const uv = new Float32Array(n * 2 * 2);
+    for (let i = 0; i < n; i++) { uv[i * 4] = 0; uv[i * 4 + 1] = ARROW_T[i]; uv[i * 4 + 2] = 1; uv[i * 4 + 3] = ARROW_T[i]; }
+    const idx = [];
+    for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setIndex(idx);
     const m = new THREE.MeshBasicMaterial({ map: arrowTex, color: ARROW_YELLOW, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
     const mesh = new THREE.Mesh(g, m);
     mesh.renderOrder = 999; mesh.frustumCulled = false; mesh.visible = false;
     group.add(mesh);
     return mesh;
   })();
+  // the star's glow ring (Round 21): shows and breathes only while the shot arrow sits on the star
+  const glow = new THREE.Mesh(new THREE.TorusGeometry(0.85, 0.07, 10, 40), new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false }));
+  glow.renderOrder = 998; glow.position.set(STAR_G.x, STAR_G.y, GOAL_Z - 0.04); glow.visible = false; group.add(glow);
   function defenderOnLine(x0, z0, x1, z1) {
     const dx = x1 - x0, dz = z1 - z0, L2 = dx * dx + dz * dz;
     for (const d of S.defs) {
@@ -117,35 +131,62 @@ export function initAttack(ctx) {
     return false;
   }
   function updateArrow(swipePts) {
-    if (!S.active || S.phase !== 'await' || !swipePts || swipePts.length < 2) { S.arrowWhy = 'off:' + S.phase + ':' + (swipePts ? swipePts.length : 'null'); arrow.visible = false; return; }
+    if (!S.active || S.phase !== 'await' || !swipePts || swipePts.length < 2) { S.arrowWhy = 'off:' + S.phase + ':' + (swipePts ? swipePts.length : 'null'); arrow.visible = false; glow.visible = false; return; }
     carrierPos(_cp);
     const res = computePass(swipePts, window.innerWidth, window.innerHeight, basisNow(), _cp, S.mates.map((m) => ({ x: m.p ? m.p.root.position.x : m.home.x, z: m.p ? m.p.root.position.z : m.home.z })));
-    if (!res.ok) { S.arrowWhy = 'nok:' + res.reason; arrow.visible = false; return; }
+    if (!res.ok) { S.arrowWhy = 'nok:' + res.reason; arrow.visible = false; glow.visible = false; return; }
     // the head reaches the point the ball will go to (the same rules handleSwipe will apply on release)
-    let end, snap = false;
+    let end, snap = false, shot = false, goalDeg = 181;
     if (res.mate >= 0 && res.mateDeg <= PASS_SNAP_DEG) {
       const m = S.mates[res.mate], mp = m.p ? m.p.root.position : m.home;
       end = { x: mp.x, z: mp.z }; snap = true;
     } else {
       const goalL = Math.hypot(-_cp.x, GOAL_Z - _cp.z) || 1;
-      const goalDeg = Math.acos(clamp((res.dirX * -_cp.x + res.dirZ * (GOAL_Z - _cp.z)) / goalL, -1, 1)) * 180 / Math.PI;
+      goalDeg = Math.acos(clamp((res.dirX * -_cp.x + res.dirZ * (GOAL_Z - _cp.z)) / goalL, -1, 1)) * 180 / Math.PI;
       if (goalDeg > SHOT_CONE_DEG) {
         const d = clamp(res.pitchLen * 1.15, SPACE_MIN, SPACE_MAX);
         end = { x: clamp(_cp.x + res.dirX * d, -9, 9), z: clamp(_cp.z + res.dirZ * d, GOAL_Z + 3, 6) };
       } else {
-        const d = Math.min(res.pitchLen, 26);
+        shot = true;
+        // a shot is going to the goal, so its arrow reaches the goal mouth (not just the drag length) -
+        // that is also what lets the head touch the golden star from midfield (Round 21)
+        const d = res.dirZ < -0.05 ? clamp((GOAL_Z - _cp.z) / res.dirZ, 2, 40) : Math.min(res.pitchLen, 26);
         end = { x: _cp.x + res.dirX * d, z: _cp.z + res.dirZ * d };
       }
     }
+    // Round 21: a shot whose line passes near the golden star snaps onto it, and the star glows
+    let star = false;
+    if (shot) {
+      const dx0 = end.x - _cp.x, dz0 = end.z - _cp.z, L2 = dx0 * dx0 + dz0 * dz0;
+      let t = L2 ? ((STAR_G.x - _cp.x) * dx0 + (GOAL_Z - 0.05 - _cp.z) * dz0) / L2 : 0;
+      t = clamp(t, 0, 1);
+      if (Math.hypot(STAR_G.x - (_cp.x + dx0 * t), GOAL_Z - 0.05 - (_cp.z + dz0 * t)) < STAR_SNAP) { end = { x: STAR_G.x, z: GOAL_Z - 0.05 }; star = true; }
+    }
     const dx = end.x - _cp.x, dz = end.z - _cp.z, len = Math.hypot(dx, dz);
-    if (len < 0.8) { S.arrowWhy = 'short'; arrow.visible = false; return; }
-    S.arrowWhy = snap ? 'snap' : 'free';
-    arrow.position.set(_cp.x, ARROW_Y, _cp.z);
-    arrow.rotation.y = Math.atan2(dx, dz);
-    const pulse = snap ? 1 + 0.09 * Math.sin(state.t * 8) : 1;   // a gentle breathe when snapped to a mate
-    arrow.scale.set(pulse, 1, len);
+    if (len < 0.8) { S.arrowWhy = 'short'; arrow.visible = false; glow.visible = false; return; }
+    S.arrowWhy = star ? 'star' : snap ? 'snap' : 'free';
+    // Round 21: the shot arrow bends a little with the drag's own curve, a touch more on angled drags
+    let bend = shot ? res.curve * len * ARROW_BEND * (goalDeg > ARROW_ANGLED_DEG ? ARROW_BEND_ANGLED : 1) : 0;
+    bend = clamp(bend, -ARROW_BEND_MAX, ARROW_BEND_MAX);   // a slight curve, never a boomerang (Ali)
+    const cxm = (_cp.x + end.x) / 2 - (dz / len) * bend, czm = (_cp.z + end.z) / 2 + (dx / len) * bend;   // bezier control, right of travel
+    const pulse = (snap || star) ? 1 + 0.09 * Math.sin(state.t * 8) : 1;   // a gentle breathe when snapped to a mate or the star
+    const P = arrow.geometry.attributes.position.array;
+    for (let i = 0; i < ARROW_T.length; i++) {
+      const t = ARROW_T[i], mt = 1 - t, w = ARROW_HALF_W(i) * pulse;
+      const px = mt * mt * _cp.x + 2 * mt * t * cxm + t * t * end.x;
+      const pz = mt * mt * _cp.z + 2 * mt * t * czm + t * t * end.z;
+      let tx = 2 * mt * (cxm - _cp.x) + 2 * t * (end.x - cxm), tz = 2 * mt * (czm - _cp.z) + 2 * t * (end.z - czm);
+      const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+      const ox = -tz * w, oz = tx * w;
+      P[i * 6] = px - ox; P[i * 6 + 1] = ARROW_Y; P[i * 6 + 2] = pz - oz;
+      P[i * 6 + 3] = px + ox; P[i * 6 + 4] = ARROW_Y; P[i * 6 + 5] = pz + oz;
+    }
+    arrow.geometry.attributes.position.needsUpdate = true;
     arrow.material.color.setHex(defenderOnLine(_cp.x, _cp.z, end.x, end.z) ? ARROW_WARN : ARROW_YELLOW);
     arrow.visible = true;
+    glow.visible = star;
+    if (star) { const gp = Math.sin(state.t * 7); glow.scale.set(1 + 0.12 * gp, 1 + 0.12 * gp, 1); glow.material.opacity = 0.55 + 0.35 * gp; }
+    S.arrowStart = { x: _cp.x, z: _cp.z }; S.arrowEnd = end; S.arrowLen = len; S.arrowPulse = pulse; S.arrowBend = bend; S.arrowStar = star;   // for the test drivers
   }
 
   function makeFriend(name, i) {
@@ -588,6 +629,6 @@ export function initAttack(ctx) {
       beginAttempt();
     },
     _state: S,   // for the test drivers
-    _arrow: arrow,   // for the test drivers (Round 20)
+    _arrow: arrow, _glow: glow,   // for the test drivers (Rounds 20+21)
   };
 }
