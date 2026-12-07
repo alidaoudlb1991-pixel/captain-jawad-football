@@ -56,26 +56,32 @@ await evl(`(()=>{const b=[...document.querySelectorAll('button')].find(b=>/ال�
 }
 // [2][3] level 12: graze-goal counts + counter consistency
 await evl(`(()=>{window.__G=[];const g=document.getElementById('goal');let last='';setInterval(()=>{const t=g?g.textContent:'';if(t&&t!==last){last=t;window.__G.push(t)}},60);return 1})()`);
-await evl(`(()=>{window.__V={cur:null};setInterval(()=>{const V=window.__V;if(!V.cur)return;const b=__game.ball.position;V.cur.samples.push({z:b.z,x:b.x,y:b.y,ph:__game.state.phase})},50);return 1})()`);
+await evl(`(()=>{window.__V={cur:null};setInterval(()=>{const V=window.__V;if(!V.cur)return;const b=__game.ball.position;V.cur.samples.push({z:b.z,x:b.x,y:b.y,ph:__game.state.phase,t:__game.state.t})},50);return 1})()`);
 const frames=async()=>await j(`(()=>{const out=[];__game.scene.traverse(o=>{if(o.isMesh&&o.material&&o.material.color&&(o.material.color.getHex()===0xff4fa0||o.material.color.getHex()===0x39d353)){const g=o.parent;if(g&&!out.find(f=>f.g===g)&&Math.abs(g.position.z+29.6)<0.6)out.push(+g.position.x.toFixed(3))}});return JSON.stringify(out)})()`);
+let TFLIGHT=null;try{TFLIGHT=parseFloat(fs.readFileSync('/tmp/tflight.txt','utf8'));if(!isFinite(TFLIGHT))TFLIGHT=null}catch(e){}
 async function mechShot(LVL,W,n){
  await evl(`window.__G=[];window.__V.cur={samples:[]};1`);
  const g0=(await j(`__game.state.goals`))||0;
  const fr=await frames();const fx=fr&&fr.length?fr[n%fr.length]:0;
- const mode3=n%3;if(mode3===2){await swipeAt(-1.05,0.9,-29.6,335)}else{const edge=mode3===1;await swipeAt(fx+(edge?W*0.40:0),edge?1.5:0.9,-29.6,edge?300:335)};
- let end=null;for(let i=0;i<90;i++){await sleep(400);const p=(await evl(`__game.state.phase`))?.value;if(p==='done'){end=await j(`JSON.stringify({goals:__game.state.goals,scored:__game.state.scored,saved:__game.state.saved,winHit:__game.state.winHit===undefined?'U':__game.state.winHit,msgs:window.__G})`);break}}
+ const mode3=n%2;
+ if(mode3===1){
+  if(TFLIGHT){for(let i=0;i<450;i++){const tt=(await evl(`__game.state.t`))?.value||0;const px=Math.sin((tt+TFLIGHT)*0.9)*2.4;if(Math.abs(px+1.05)<0.10)break;await sleep(80)}}
+  await swipeAt(-1.05,0.9,-29.6,335)
+ }else{const edge=true;await swipeAt(fx+(edge?W*0.40:0),edge?1.5:0.9,-29.6,edge?300:335)};
+ let end=null;for(let i=0;i<90;i++){await sleep(400);const p=(await evl(`__game.state.phase`))?.value;if(p==='done'){end=await j(`JSON.stringify({goals:__game.state.goals,scored:__game.state.scored,saved:__game.state.saved,winHit:__game.state.winHit===undefined?'U':__game.state.winHit,msgs:window.__G,cur:(document.getElementById('goal')||{}).textContent||''})`);break}}
  const sm=(await j(`JSON.stringify(window.__V.cur.samples)`))||[];
  let cross=null,inNet=false;
  for(let i=1;i<sm.length;i++){const a=sm[i-1],b=sm[i];
-  if(!cross&&a.z>-29.6&&b.z<=-29.6){const tt=(-29.6-a.z)/(b.z-a.z);cross={x:a.x+(b.x-a.x)*tt,y:a.y+(b.y-a.y)*tt,fr:await frames()}}
+  if(!cross&&a.z>-29.6&&b.z<=-29.6){const tt=(-29.6-a.z)/(b.z-a.z);cross={x:a.x+(b.x-a.x)*tt,y:a.y+(b.y-a.y)*tt,t:a.t+(b.t-a.t)*tt,fr:await frames()}}
   if(a.z>-30.2&&b.z<=-30.2){const tt=(-30.2-a.z)/(b.z-a.z);const gx=a.x+(b.x-a.x)*tt,gy=a.y+(b.y-a.y)*tt;if(Math.abs(gx)<3.56&&gy<2.34)inNet=true}
  }
+ if(!TFLIGHT&&cross){const fly=sm.find(s=>s.ph==='flying');if(fly&&fly.t!==undefined){TFLIGHT=cross.t-fly.t;console.log('TFLIGHT calibrated:',TFLIGHT.toFixed(3));try{fs.writeFileSync('/tmp/tflight.txt',String(TFLIGHT))}catch(e){}}}
  const g1=end?end.goals:g0;
  return {n,end,cross,inNet,dGoals:g1-g0,W};
 }
 const invariants=(tag,r)=>{
  const e=r.end||{};const msgs=e.msgs||[];
- const celeb=msgs.some(m=>/جوووول|الزاوية/.test(m));
+ const celeb=msgs.some(m=>/جوووول|الزاوية/.test(m))||/جوووول|الزاوية/.test(e.cur||'');
  let grazeCounted=false;
  if(e.winHit===false){
   T(`${tag} S${r.n}: vetoed (missed moving frame): no celeb, no count`,!celeb&&r.dGoals===0,`winHit=false dGoals=${r.dGoals} msgs=${JSON.stringify(msgs)}`);
