@@ -57,7 +57,7 @@ const swipeChord=async(chord,lenPx)=>{
  const sx=cl2(bp.x,2,298),sy=cl2(bp.y,2,598),ex=cl2(sx+lenPx*Math.sin(chord),2,298),ey=cl2(sy-lenPx*Math.cos(chord),2,598);
  await evl(`(()=>{const c=document.querySelector('canvas');const o={bubbles:true,pointerId:1,isPrimary:true,clientX:${sx},clientY:${sy}};c.dispatchEvent(new PointerEvent('pointerdown',o));let i=0;const t=setInterval(()=>{i++;const f=i/10;c.dispatchEvent(new PointerEvent('pointermove',Object.assign({},o,{clientX:${sx}+(${ex}-${sx})*f,clientY:${sy}+(${ey}-${sy})*f})));if(i>=10){clearInterval(t);c.dispatchEvent(new PointerEvent('pointerup',Object.assign({},o,{clientX:${ex},clientY:${ey}})))}},40);return 1})()`);
 };
-let starGoal=false,tries31=0,chord=0.15,xPerTanEff=null,lastEnd=null,flew31=false;
+let starGoal=false,tries31=0,chord=0.437,xPerTanEff=null,lastEnd=null,flew31=false;
 const waitAwait31=async()=>{for(let i=0;i<70;i++){const c=await j(`JSON.stringify({ap:__game.attack._state.phase,carrier:String(__game.attack._state.carrier)})`);if(c&&c.ap==='await')return c.carrier;await sleep(400)}return null};
 const passToMate31=async()=>{await swipeAt(0,1.0,-20,300);for(let i=0;i<70;i++){await sleep(400);const c=await j(`JSON.stringify({ap:__game.attack._state.phase,carrier:String(__game.attack._state.carrier)})`);if(c&&c.ap==='await'&&c.carrier!=='hero')return true}return false};
 for(let k=0;k<3&&!starGoal;k++){
@@ -66,14 +66,14 @@ for(let k=0;k<3&&!starGoal;k++){
  if(c===null)break;
  if(c==='hero'){const ok=await passToMate31();if(!ok)continue}
  const st0=(await j(`__game.state.stars||0`))||0;
- await swipeChord(chord,340);
+ if(!xPerTanEff)chord=[1.26,0.9,-0.4][tries31-1]||1.26; await swipeChord(chord,520);
  let end=null;for(let i=0;i<60;i++){await sleep(400);const p=(await evl(`__game.state.phase`))?.value;if(p==='flying'||p==='kicking')flew31=true;if(p==='done'){end=await j(`JSON.stringify({scored:__game.state.scored,saved:__game.state.saved,stars:__game.state.stars||0,cross:__game.state.cross?{x:+__game.state.cross.x.toFixed(2),y:+__game.state.cross.y.toFixed(2)}:null})`);break}}
  lastEnd=end;
  starGoal=!!(end&&end.scored&&end.stars>st0);
  if(!starGoal&&end&&end.cross){
    const e=Math.abs(end.cross.x)>0.3&&Math.abs(end.cross.x)<13?end.cross.x/Math.tan(chord):null;
    if(e&&isFinite(e))xPerTanEff=e;   // cross.x = xPerTanEff * tan(chord)
-   if(xPerTanEff){chord=Math.atan2(2.3,xPerTanEff);if(Math.abs(chord)>1.2)chord=Math.sign(chord)*1.2}
+   if(xPerTanEff){chord=Math.atan(2.3/(1.2*xPerTanEff));if(Math.abs(chord)>1.2)chord=Math.sign(chord)*1.2}
    else chord+=0.08;
  }
 }
