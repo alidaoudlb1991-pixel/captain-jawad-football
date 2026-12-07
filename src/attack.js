@@ -11,6 +11,11 @@
 // (attack mode only, levels 1-30 untouched), the carrier jogs lightly in place.
 // Round 21: the shot arrow - the same drag arrow bends a little with the drag's curve on a goal drag
 // (stronger when the drag is angled) and snaps onto the golden star, which glows. Nothing else moved.
+// Round 22 (Ali's aiming report, his phone tests 1-4): an attack shot now lands where the ARROW HEAD
+// points on the goal line (targetOverride into computeShotFrom) - before, the shot solved an absolute
+// goal-line x from the finger angle alone and a shot from a wide mate drifted to the far side. When the
+// arrow is snapped to the golden star, the override is the star's x, so the ball goes exactly there.
+// Classic levels 1-30 use the untouched computeShot branch.
 import * as THREE from 'three';
 import * as CANNON from 'cannon-es';
 import { createPlayer, applyPose } from './players.js';
@@ -263,6 +268,7 @@ export function initAttack(ctx) {
   }
 
   function start(level) {
+    S.shotTargetX = null;
     S.level = level; S.active = true; group.visible = true;
     S.start = (level.start && typeof level.start.x === 'number' && typeof level.start.z === 'number') ? { x: level.start.x, z: level.start.z } : { x: DEFAULT_START.x, z: DEFAULT_START.z };   // Round 18
     s2.configure({ keeper: level.keeper || 1, wall: 0, cones: false });
@@ -323,6 +329,16 @@ export function initAttack(ctx) {
     const footPass = res.mate >= 0 && res.mateDeg <= PASS_SNAP_DEG;
     const wantShot = !footPass && goalDeg <= SHOT_CONE_DEG;
     if (wantShot) {
+      // Round 22: the ball goes where the ARROW HEAD points (updateArrow uses this same geometry): the drag
+      // line's x on the goal line, or the golden star's x when the line snaps onto it (STAR_SNAP, same rule).
+      let tx = res.dirZ < -1e-4 ? _cp.x + res.dirX * (GOAL_Z - _cp.z) / res.dirZ : 0;
+      {
+        const dx0 = tx - _cp.x, dz0 = (GOAL_Z - 0.05) - _cp.z, L2 = dx0 * dx0 + dz0 * dz0;
+        let t = L2 ? ((STAR_G.x - _cp.x) * dx0 + (GOAL_Z - 0.05 - _cp.z) * dz0) / L2 : 0;
+        t = clamp(t, 0, 1);
+        if (Math.hypot(STAR_G.x - (_cp.x + dx0 * t), GOAL_Z - 0.05 - (_cp.z + dz0 * t)) < STAR_SNAP) tx = STAR_G.x;
+      }
+      S.shotTargetX = tx; S.shotTargetStar = tx === STAR_G.x;
       S.phase = 'shoot';   // the shot happens from where the carrier stands - main's kick() takes it from here
       ball.position.set(_cp.x, 0.14, _cp.z - 0.42); ball.velocity.setZero(); ball.angularVelocity.setZero();   // goal-side launch spot (Round 19)
       return false;
@@ -570,6 +586,7 @@ export function initAttack(ctx) {
   }
   // where the attack shot is taken from, and the camera the child is looking through (for computeShotFrom)
   function shotOrigin() { return { x: ball.position.x, z: ball.position.z }; }   // the ball's real launch spot (glued goal-side of the shooter)
+  function shotTargetX() { return typeof S.shotTargetX === 'number' ? S.shotTargetX : null; }   // Round 22: the arrow head's goal-line x for the pending shot (null = fall back to the old angle math)
   function shotCam() { return { pos: [camera.position.x, camera.position.y, camera.position.z], look: [S.lookX || 0, 0.7, S.lookZ || -22], fovDeg: camera.fov }; }
 
   // ---------- overlay: the two soft yellow V lines and the circle under the best mate ----------
@@ -613,7 +630,7 @@ export function initAttack(ctx) {
   }
 
   return {
-    start, stop, fixed, update, cam, cameraOverride, overlay, handleSwipe, kickRunup, setCurveGain, shotOrigin, shotCam,
+    start, stop, fixed, update, cam, cameraOverride, overlay, handleSwipe, kickRunup, setCurveGain, shotOrigin, shotCam, shotTargetX,
     active: () => S.active,
     awaiting: () => S.active && S.phase === 'await',
     shooting: () => S.active && S.phase === 'shoot',
