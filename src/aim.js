@@ -96,7 +96,7 @@ export function computeShot(p, W, H) { return computeShotFrom(0, START_Z, p, W, 
 // finger's spot projected onto the goal line, the yaw is searched from the real shooting point, and the
 // power scales with distance (a midfield shot needs a stronger swipe; a weak one genuinely falls short).
 // cam = { pos, look, fovDeg } of the camera the child is looking through (null = the usual shot camera).
-export function computeShotFrom(originX, originZ, p, W, H, cam) {
+export function computeShotFrom(originX, originZ, p, W, H, cam, targetOverride) {
   const S = Math.min(W, H);                       // one "unit" = the short side of the screen
   const n = p.length;
   if (n < 2) return { ok: false };
@@ -125,7 +125,11 @@ export function computeShotFrom(originX, originZ, p, W, H, cam) {
   const spinY = -curve * 120;
   // Round 18 fix: the chase camera broke the xPerTanFrom heuristic and every angled helper shot flew wide
   // (Ali's report). Attack mode now uses the CLASSIC camera's proven angle->target relation, scaled by distance.
-  let target = cam
+  // Round 22: attack mode may pass the arrow head's own goal-line x (targetOverride) so the ball goes
+  // exactly where the arrow points; without it (and always in classic levels) the proven formula stands.
+  let target = typeof targetOverride === 'number'
+    ? clamp(targetOverride, -14, 14)
+    : cam
     ? clamp(1.2 * xPerTanFrom(CAM_NOW, W, H, 0, START_Z, 0) * Math.tan(clamp(chord, -1.3, 1.3)) * clamp(Math.abs(GOAL_Z - originZ) / 18, 1, 1.8), -14, 14)
     : clamp(1.2 * xPerTanFrom(CAM_NOW, W, H, originX, originZ, 0) * Math.tan(clamp(chord, -1.3, 1.3)), -14, 14);
   if (Math.abs(target) > 3.4 && Math.abs(target) < 5.3 + BOOST.forgive) target = Math.sign(target) * 3.4;
