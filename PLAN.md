@@ -493,3 +493,19 @@ Toon Shading بتدرج 3 إلى 4 درجات (Gradient Map) مع حدود سو�
 - Not in this round (candidate, Ali's own note): a 2-second faded hint showing both arrows before the first two attack levels.
 - Headless limits: bend feel, glow readability and real FPS can only be judged on Ali's phone.
 - Service worker bumped to cj-v31 (network-first since Round 19).
+
+## Round 22: attack shots follow the arrow head (aiming fix)
+
+Ali reported (and reproduced on his phone, tests 1-4): aiming at the middle of the goal after a pass to a wide
+mate sends the ball to the far corner. Cause found in code and matched to numbers: the arrow aims geometrically
+from the shooter, but the attack shot solved an ABSOLUTE goal-line x from the finger angle alone (round 18
+formula, written before any arrow existed) and never added the shooter's x. Test evidence: arrow snapped to the
+star at x=+2.3, ball crossed at x=-0.92; the formula predicts -0.94.
+
+The one change: attack mode passes the arrow head's own goal-line x into computeShotFrom as targetOverride;
+when the drag line snaps to the golden star, the override is the star's x, so a snapped shot goes exactly there.
+Classic levels 1-30 use the untouched branch. Fallback (no arrow, very short drag) keeps the old math.
+
+Checks: the permanent check now drags the way a child does - it reads the arrow while dragging and steers its
+head onto the target, then releases. It re-proves the middle-aim regression (wide receiver, middle shot lands
+middle) and the star goal. Results in the round report.
